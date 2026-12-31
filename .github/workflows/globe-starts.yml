@@ -1,0 +1,55 @@
+name: IFS analyses for the global runs (study input)
+
+# The starting fields of scripts/aambudget/globe_runs.py (momentum-budget.html): IFS heights, temperature and wind on
+# pressure levels at step 0, about 30 MB a date. ECMWF open data, Google Cloud mirror only. A study input: nothing is
+# committed; the files are an artifact. Dispatch only.
+on:
+  workflow_dispatch:
+    inputs:
+      dates:
+        description: start dates, YYYYMMDD, separated by spaces (12 UTC)
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/constraints.txt
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet ecmwf-opendata
+      - name: Fetch
+        env:
+          DATES: ${{ inputs.dates }}
+        run: |
+          mkdir -p /tmp/starts
+          python - <<'PY'
+          import os
+
+          from ecmwf.opendata import Client
+
+          levels = [50, 100, 150, 200, 250, 300, 400, 500, 600, 700, 850, 925, 1000]
+          client = Client(source="google", model="ifs", resol="0p25")
+          for date in os.environ["DATES"].split():
+              client.retrieve(
+                  date=date, time=12, stream="oper", type="fc", step=0, levtype="pl",
+                  levelist=levels, param=["gh", "t", "u", "v"], target=f"/tmp/starts/ifs_{date}12_0h.grib2",
+              )
+          PY
+          ls -l /tmp/starts
+      - uses: actions/upload-artifact@v7
+        with:
+          name: globe-starts
+          path: /tmp/starts
+          retention-days: 90

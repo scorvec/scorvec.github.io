@@ -1,0 +1,76 @@
+name: Turbulence events (airliners' EDR)
+
+# scripts/turbulence/edr_events.py: every strong reading of the given months from NOAA's public aircraft archive, two
+# months at a time. Artifact only; nothing is published.
+on:
+  workflow_dispatch:
+    inputs:
+      months:
+        description: 'A JSON list of months, ["202511", "202512"]'
+        required: true
+      band:
+        description: 'high: FL200-450; low: 1,000 ft to FL200'
+        type: choice
+        options: [high, low]
+        default: high
+
+permissions:
+  contents: read
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt
+
+jobs:
+  month:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        month: ${{ fromJSON(inputs.months) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/turbulence
+            scripts/constraints.txt
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet numpy netCDF4
+      - run: python scripts/turbulence/test_edr_events.py
+      - run: python scripts/turbulence/edr_events.py month ${{ matrix.month }} --band ${{ inputs.band }} --out edr
+      - uses: actions/upload-artifact@v7
+        with:
+          name: edr-${{ matrix.month }}
+          path: edr
+          retention-days: 30
+  join:
+    needs: month
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/turbulence
+            scripts/constraints.txt
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet numpy
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: edr-*
+          path: edr
+          merge-multiple: true
+      - run: python scripts/turbulence/edr_events.py join --out edr
+      - uses: actions/upload-artifact@v7
+        with:
+          name: edr-events
+          path: edr/events.npz
+          retention-days: 90

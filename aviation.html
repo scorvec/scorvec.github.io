@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aviation Hazards: Turbulence, Icing, Ceilings, Visibility and Wind Shear, Next 48 Hours &middot; Shawn Corvec</title>
+<meta name="description" content="Aviation hazards over North America for the next 48 hours: clear-air turbulence by flight level, mountain waves, storm tops, flight category from ceiling and visibility, low-level wind shear and icing; with the world's turbulence and the last four days of aircraft reports set against the forecast.">
+<link rel="canonical" href="https://scorvec.com/aviation.html">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Aviation hazards">
+<meta property="og:description" content="Aviation hazards over North America for the next 48 hours: clear-air turbulence by flight level, mountain waves, storm tops, flight category from ceiling and visibility, low-level wind shear and icing; with the world's turbulence and the last four days of aircraft reports set against the forecast.">
+<meta property="og:url" content="https://scorvec.com/aviation.html">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://scorvec-store.b-cdn.net" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<script src="/assets/graticule.js?v=10f3c5f104"></script>
+<link rel="stylesheet" href="/assets/site.css?v=69c04d87d3">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); line-height: 1.55; }
+  main { max-width: min(94vw, 2000px); margin: 0 auto; padding: 1.5rem 1.2rem 3rem; }
+  h1 { font-family: var(--serif); font-weight: 600; font-size: var(--t-h1); line-height: 1.15; margin: 0.4rem 0 0.4rem; }
+  h2 { font-family: var(--serif); font-weight: 500; font-size: var(--t-h2); margin: 1.8rem 0 0.4rem; }
+  .lede { color: var(--ink2); font-size: var(--t-lede); margin: 0 0 1rem; max-width: 110ch; }
+  .v0 { --c: #26734d; --deep: #17492f; --soft: #dcecdf; } .v1 { --c: #b67a00; --deep: #6f4a00; --soft: #f8e8c4; }
+  .v2 { --c: #b3202a; --deep: #82121a; --soft: #f8d9d9; } .v3 { --c: #5d6a75; --deep: #3d474f; --soft: #e5e9ec; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem; margin: 0 0 0.8rem; }
+  .tile { background: var(--panel); border: 1px solid var(--edge); border-top: 4px solid var(--c); border-radius: 8px; padding: 0.5rem 0.9rem 0.6rem; }
+  .tile b { display: block; color: var(--deep); } .tile strong { display: block; color: var(--c); font-size: 1.7rem; line-height: 1.2; } .tile span { display: block; font-size: 0.95rem; line-height: 1.35; color: var(--ink2); }
+  .ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.4rem; margin: 0 0 0.6rem; }
+  .ctl > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; }
+  .ctl .cl { color: var(--muted); font-size: 0.95rem; }
+  .ctl > [hidden], .ctl .pills[hidden] { display: none; } .slide { flex: 1 1 100%; } .slide input { flex: 1; min-width: 120px; accent-color: var(--accent); height: 2rem; } .slide output { font-weight: 600; min-width: 13.5rem; }
+  .tabs { margin: 0.2rem 0 0.8rem; } .tabs button { font-size: 1.05rem; padding: 0.5rem 1.1rem; }
+  .stage { position: relative; } .ahead .map { height: clamp(380px, calc(100svh - 410px), 900px); } main [hidden] { display: none; }
+  .map { position: relative; height: clamp(380px, calc(100svh - 510px), 900px); border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; background: #dfe8ee; }
+  .map canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .map canvas.drag { cursor: grabbing; } .map canvas.over { cursor: pointer; }
+  .map canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .zoom { position: absolute; right: 10px; top: 10px; display: grid; gap: 6px; justify-items: end; }
+  .zoom button { width: 40px; height: 40px; font: 600 1.2rem/1 var(--sans); color: var(--ink); background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; cursor: pointer; }
+  .zoom button.t { font-size: 0.875rem; padding: 0 0.6rem; width: auto; }
+  .zoom.wide { right: auto; left: 10px; display: none; }
+  .map.full { position: fixed; inset: 0; z-index: 1000; height: auto; border: 0; border-radius: 0; }
+  .pop { position: absolute; z-index: 2; width: max-content; max-width: min(300px, calc(100% - 16px)); background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; box-shadow: 0 3px 14px rgba(0,0,0,0.2); padding: 0.55rem 0.75rem 0.6rem; font-size: 0.95rem; line-height: 1.4; pointer-events: none; }
+  .pop b { display: block; } .pop .v { color: var(--c); font-size: 1.35rem; font-weight: 600; line-height: 1.3; } .pop .k { font-weight: 600; }
+  .pop .q { color: var(--muted); }
+  .legend { position: absolute; left: 10px; bottom: 10px; display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.9rem; align-items: center; justify-items: start; background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; box-shadow: 0 1px 6px rgba(0,0,0,0.12); font-size: 0.95rem; line-height: 1.25; pointer-events: none; padding: 0.45rem 0.8rem 0.5rem; }
+  .legend b { font-weight: 600; } .legend .r { justify-self: start; } .legend img { display: block; } .legend i { width: 26px; height: 16px; border-radius: 3px; display: block; }
+  .cause { display: grid; grid-template-columns: auto 1fr auto; gap: 0.35rem 0.9rem; align-items: center; max-width: 900px; } .cause i { display: flex; height: 1rem; } .cause u { display: block; } .cause b { min-width: 3rem; }
+  .more { margin: 0.5rem 0 0; font-size: 0.95rem; } .more a { color: var(--accent); }
+  .wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 1rem; }
+  #list th { text-align: left; font-size: 0.95rem; font-weight: 600; color: #fff; background: #22384f; padding: 0.5rem 0.8rem; white-space: nowrap; }
+  #list th:first-child { border-radius: 6px 0 0 0; } #list th:last-child { border-radius: 0 6px 0 0; }
+  #list td { background: var(--panel); border-bottom: 1px solid var(--rule); padding: 0.45rem 0.8rem; vertical-align: middle; }
+  #list td:first-child { border-left: 5px solid var(--c); } #list tr:hover td { background: var(--bg); }
+  #list .n { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #list .v { color: var(--c); font-size: 1.15rem; font-weight: 600; }
+  #list button { font: inherit; font-weight: 600; color: var(--ink); background: none; border: 0; padding: 0; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: var(--c); text-underline-offset: 0.18em; }
+  .tag { display: inline-block; border-radius: 999px; padding: 0.12rem 0.7rem; font-size: 0.95rem; font-weight: 600; color: var(--deep); background: var(--soft); }
+  .all { font: 600 0.95rem var(--sans); color: var(--accent); background: var(--panel); border: 1px solid var(--edge); border-radius: 6px; padding: 0.45rem 0.9rem; margin: 0.7rem 0 0; cursor: pointer; }
+  .ac { display: block; color: var(--muted); font-size: 0.9rem; }
+  .legend .bar { grid-column: 1 / -1; justify-self: stretch; } .bar div { display: flex; } .bar i, .bar span { flex: 1; width: auto; } .legend .risk, .legend .storm { height: 12px; background: #963816; border: 2.5px solid #33100a; } .legend .lift { height: 12px; background: #b2cdde; } .legend .weak { background: #dee5e6; } .legend .storm { background: repeating-linear-gradient(135deg, #5a3a96 0 2px, transparent 2px 6px); border-color: #5a3a96; } .legend .large { background: repeating-linear-gradient(135deg, #5a3a96 0 1.5px, transparent 1.5px 3.5px); } .bar i { height: 0.8rem; margin: 0.25rem 0 0.1rem; border-radius: 0; } .bar span { white-space: nowrap; padding-right: 0.5em; }
+  .fine { color: var(--muted); font-size: 0.9rem; margin: 1.6rem 0 0; max-width: 110ch; }
+  @media (max-width: 760px), (pointer: coarse) { .zoom button { width: 44px; height: 44px; } .zoom.wide { display: block; } }
+  @media (max-width: 1100px) { .tiles { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 760px) {
+    .cause { grid-template-columns: 1fr auto; } .cause span { grid-column: 1 / -1; }
+    main { padding: 1rem 16px 2rem; } .lede { margin-bottom: 0.7rem; } .ctl .cl { display: none; } .slide { flex-wrap: wrap; row-gap: 0; } .slide input { flex-basis: 100%; } .slide output { min-width: 0; }
+    .tiles { gap: 0.4rem; } .tile { padding: 0.4rem 0.6rem 0.5rem; } .tile span { font-size: 0.875rem; } .tile strong { font-size: 1.35rem; }
+    .map, .ahead .map { height: clamp(320px, 62svh, 640px); }
+    .legend { position: static; margin: 0.5rem 0 0; box-shadow: none; gap: 0.15rem 0.5rem; padding: 0.45rem 0.6rem; font-size: 0.875rem; }
+    #list .g { display: none; } #list th, #list td { padding-left: 0.4rem; padding-right: 0.4rem; }
+  }
+</style>
+<script src="/assets/site.js?v=aafab6987c" defer></script>
+<script data-goatcounter="https://scorvec.goatcounter.com/count" async src="https://gc.zgo.at/count.v4.js" integrity="sha384-nRw6qfbWyJha9LhsOtSb2YJDyZdKvvCFh0fJYlkquSFjUxp9FVNugbfy8q1jdxI+" crossorigin="anonymous"></script>
+</head>
+<body>
+<!-- sh:start -->
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="sh" id="site-header">
+  <div class="sh-in">
+    <a class="sh-brand" href="/">Shawn Corvec</a>
+    <button class="sh-toggle" type="button" aria-expanded="false" aria-controls="sh-menu">Menu</button>
+    <nav class="sh-nav" id="sh-menu" aria-label="Site">
+      <ul class="sh-list">
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g0">Models</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g0">
+            <div class="sh-col">
+              <div>
+                <h3>Maps</h3>
+                <ul>
+                  <li><a href="/models.html"><span class="sh-t">North America, short range</span><span class="sh-d">HRRR, RRFS and RDPS: radar, snow, storms</span></a></li>
+                  <li><a href="/samerica-models.html"><span class="sh-t">South America, to day 10</span><span class="sh-d">IFS control and GDPS, with soundings</span></a></li>
+                  <li><a href="/ens-anomalies.html"><span class="sh-t">Global ensembles</span><span class="sh-d">Four ensembles: anomalies and regimes</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Verification</h3>
+                <ul>
+                  <li><a href="/verification.html"><span class="sh-t">Model verification</span><span class="sh-d">Scorecards, maps and the database</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g1">Weather patterns</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g1">
+            <div class="sh-col">
+              <div>
+                <h3>The flow aloft</h3>
+                <ul>
+                  <li><a href="/circulation.html#dt"><span class="sh-t">Jet streams and tropopause</span><span class="sh-d">Tropopause, Pacific and subtropical jets, wave trains</span></a></li>
+                  <li><a href="/circulation.html#wcb"><span class="sh-t">Warm conveyor belts</span><span class="sh-d">Heating, PV, and the belts in 50 members</span></a></li>
+                  <li><a href="/circulation.html#telecon15"><span class="sh-t">Teleconnections</span><span class="sh-d">AO, NAO, PNA and more, calibrated</span></a></li>
+                  <li><a href="/aam.html"><span class="sh-t">Earth’s angular momentum and day length</span><span class="sh-d">Day length, momentum budget, mountain torques</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Moisture and rain</h3>
+                <ul>
+                  <li><a href="/ar.html"><span class="sh-t">Atmospheric rivers</span><span class="sh-d">Moisture plumes, landfall and their odds</span></a></li>
+                  <li><a href="/circulation.html#rainfc"><span class="sh-t">Rain forecast, weeks 1–2</span><span class="sh-d">Four ensembles, bias-adjusted, blended</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g2">Tropics</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g2">
+            <div class="sh-col">
+              <div>
+                <h3>ENSO and the MJO</h3>
+                <ul>
+                  <li><a href="/enso.html"><span class="sh-t">El Niño monitor</span><span class="sh-d">ONI, RONI, the subsurface and winds</span></a></li>
+                  <li><a href="/enso-forecasts.html"><span class="sh-t">ENSO forecasts</span><span class="sh-d">Niño-3.4 from five centres</span></a></li>
+                  <li><a href="/mjo.html"><span class="sh-t">MJO forecast</span><span class="sh-d">Four ensembles on one phase diagram</span></a></li>
+                  <li><a href="/tropical-waves.html"><span class="sh-t">Tropical waves</span><span class="sh-d">Kelvin and Rossby waves, now and ahead</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Circulation</h3>
+                <ul>
+                  <li><a href="/circulation.html#walker"><span class="sh-t">Walker and Hadley cells</span><span class="sh-d">The overturning, its outflow and descent</span></a></li>
+                  <li><a href="/circulation.html#mslp"><span class="sh-t">Tropical Pacific weather</span><span class="sh-d">Pressure, wind and simulated satellite, days 1–15</span></a></li>
+                  <li><a href="/circulation.html#troughs"><span class="sh-t">Convergence and monsoon troughs</span><span class="sh-d">Where the low-level wind converges, days 1–15</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g3">Stratosphere</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g3">
+            <div class="sh-col">
+              <div>
+                <h3>Forecasts</h3>
+                <ul>
+                  <li><a href="/ssw.html"><span class="sh-t">Polar vortex and SSW outlook</span><span class="sh-d">Sudden-warming odds, every vortex forecast, the season ahead</span></a></li>
+                  <li><a href="/reflection.html"><span class="sh-t">Wave reflection</span><span class="sh-d">The reflection index now, and what followed past events</span></a></li>
+                  <li><a href="/stratosphere.html#z10m/aifssubs//one/1"><span class="sh-t">Every ensemble member</span><span class="sh-d">One member at a time, from 10 hPa to the ground</span></a></li>
+                  <li><a href="/strat-models.html"><span class="sh-t">Stratosphere model maps</span><span class="sh-d">Polar maps at every level, zoomable</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Analyses and history</h3>
+                <ul>
+                  <li><a href="/strat-record.html#qbo"><span class="sh-t">QBO and past winters</span><span class="sh-d">The QBO, every warming since 1980, the circulation</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g4">Long range</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g4">
+            <div class="sh-col">
+              <div>
+                <h3>Extended range</h3>
+                <ul>
+                  <li><a href="/subseasonal.html"><span class="sh-t">GEPS, GEFS and AIFS-SUBS</span><span class="sh-d">Three extended ensembles, one switch, now with AIFS-SUBS</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Months and seasons</h3>
+                <ul>
+                  <li><a href="/seasonal.html"><span class="sh-t">Seasonal model forecasts</span><span class="sh-d">Seven C3S systems, CanSIPS to a year</span></a></li>
+                  <li><a href="/monthly-outlook.html"><span class="sh-t">Claude's long-range forecast</span><span class="sh-d">An experiment: seven months ahead</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g5">Observations</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g5">
+            <div class="sh-col">
+              <div>
+                <h3>Now</h3>
+                <ul>
+                  <li><a href="/satellite.html"><span class="sh-t">Satellite imagery</span><span class="sh-d">Infrared, the Pacific and South America</span></a></li>
+                  <li><a href="/goes.html"><span class="sh-t">GOES-East in true colour</span><span class="sh-d">Full disc and lightning, zoom to 0.5 km</span></a></li>
+                  <li><a href="/skewt/"><span class="sh-t">Sounding explorer</span><span class="sh-d">Radiosondes worldwide, live</span></a></li>
+                  <li><a href="/skewt/gaps.html"><span class="sh-t">US weather balloon launches</span><span class="sh-d">Made and missed, every site since 1958</span></a></li>
+                  <li><a href="/asos5.html"><span class="sh-t">Five-minute airport observations</span><span class="sh-d">22 major US airports, live</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Against normal</h3>
+                <ul>
+                  <li><a href="/records.html"><span class="sh-t">Global temperature records</span><span class="sh-d">Yesterday's, and today's so far</span></a></li>
+                  <li><a href="/snow.html"><span class="sh-t">Snow cover and depth</span><span class="sh-d">IMS, ERA5 and SNODAS, against normal</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g6" aria-current="page">Aviation</button>
+          <div class="sh-menu sh-menu--cols sh-menu--one" id="sh-g6">
+            <div class="sh-col">
+              <div>
+                <h3>Hazards</h3>
+                <ul>
+                  <li><a href="/aviation.html" aria-current="page"><span class="sh-t">Aviation hazards</span><span class="sh-d">Turbulence, icing, ceilings, visibility, wind shear</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g7">Climate</button>
+          <div class="sh-menu sh-menu--cols sh-menu--one" id="sh-g7">
+            <div class="sh-col">
+              <div>
+                <h3>Long-term change</h3>
+                <ul>
+                  <li><a href="/cloud-albedo.html"><span class="sh-t">Cloud cover and albedo</span><span class="sh-d">The planet's reflectivity since 2000</span></a></li>
+                  <li><a href="/climate.html"><span class="sh-t">US climate trends</span><span class="sh-d">Every county and month since 1895</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g8">Studies</button>
+          <div class="sh-menu sh-menu--cols sh-menu--one" id="sh-g8">
+            <div class="sh-col">
+              <div>
+                <h3>Studies</h3>
+                <ul>
+                  <li><a href="/enso.html#imp_reg"><span class="sh-t">ENSO impacts on the Americas</span><span class="sh-d">CMIP6 and the observed record</span></a></li>
+                  <li><a href="/mjo.html#mi"><span class="sh-t">MJO impacts</span><span class="sh-d">Each phase, season by season</span></a></li>
+                  <li><a href="/aifs-aam-budget.html"><span class="sh-t">AI models and conservation laws</span><span class="sh-d">Does the AIFS keep the budgets?</span></a></li>
+                  <li><a href="/momentum-budget.html"><span class="sh-t">The momentum budget explained</span><span class="sh-d">Every term, and how models get it</span></a></li>
+                  <li><a href="/torque-enso.html"><span class="sh-t">El Niño and angular momentum</span><span class="sh-d">Why the atmosphere spins up</span></a></li>
+                  <li><a href="/ersst-oisst.html"><span class="sh-t">Two ocean records, one El Niño</span><span class="sh-d">Why OISST and ERSST disagree in 2026</span></a></li>
+                  <li><a href="/solar-strat.html"><span class="sh-t">The solar cycle and the stratosphere</span><span class="sh-d">Three proposed routes, each tested</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu sh-item--me">
+          <button class="sh-link sh-menubtn sh-me" type="button" aria-expanded="false" aria-controls="sh-me">About</button>
+          <div class="sh-menu sh-menu--list sh-menu--me" id="sh-me">
+            <ul>
+              <li><a href="/about.html">About me</a></li>
+              <li><a href="/research.html">Publications</a></li>
+              <li><a href="/topics/">Explainers</a></li>
+              <li><a href="/guides/">Methods</a></li>
+              <li class="sh-me-ext"><a href="https://github.com/scorvec">GitHub</a></li>
+              <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en">Google Scholar</a></li>
+              <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/">LinkedIn</a></li>
+            </ul>
+          </div>
+        </li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<!-- sh:end -->
+<main id="main">
+<h1>Aviation hazards</h1>
+<div class="pills tabs" id="tabs" role="group" aria-label="What to show"><button type="button" data-v="ahead" aria-pressed="true">Next 48 hours</button><button type="button" data-v="check" aria-pressed="false">Turbulence verification</button></div>
+<p class="lede" id="lede">Clear-air turbulence by flight level, and how aircraft reports compared with the forecast.</p>
+<div class="tiles" id="tiles"></div>
+<div class="ctl">
+  <div><span class="cl" id="l-area">Area</span><span class="pills" id="areas" role="group" aria-labelledby="l-area"><button type="button" data-v="north" aria-pressed="true">North America</button><button type="button" data-v="world" aria-pressed="false">World</button></span></div>
+  <div><span class="cl" id="l-kind">Show</span><span class="pills" id="kinds" role="group" aria-labelledby="l-kind"><button type="button" data-v="north" aria-pressed="true">All turbulence</button><button type="button" data-v="wave" aria-pressed="false">Mountain waves</button><button type="button" data-v="tops" aria-pressed="false">Storm tops</button><button type="button" data-v="cat" aria-pressed="false">Flight category</button><button type="button" data-v="llws" aria-pressed="false">Low-level wind shear</button><button type="button" data-v="ice" aria-pressed="false">Icing</button></span></div>
+  <div><span class="cl" id="l-fl">Height</span><span class="pills" id="heights" role="group" aria-labelledby="l-fl"></span></div>
+  <div id="extra"><span class="pills"><button type="button" id="storms" aria-pressed="true">Storm areas</button></span><span class="pills" id="ices" role="group" aria-label="Measure of icing"><button type="button" data-v="pot" aria-pressed="true">Potential</button><button type="button" data-v="water" aria-pressed="false">Model&rsquo;s liquid water</button></span></div>
+  <div><span class="cl" id="l-why">Cause</span><span class="pills" id="whys" role="group" aria-labelledby="l-why"></span></div>
+  <div class="slide"><input type="range" id="end" min="0" step="1" aria-label="Time on the map"><output id="endout"></output></div>
+</div>
+<div class="stage">
+<div class="map" id="map">
+  <canvas id="cv" tabindex="0" role="application" aria-label="World map of turbulence reports over the forecast: drag to move, scroll, pinch or double-tap to zoom, tap a mark for its report. The table below lists the strongest."></canvas>
+  <div class="zoom"><button type="button" id="zin" aria-label="Zoom in">+</button><button type="button" id="zout" aria-label="Zoom out">&minus;</button><button type="button" class="t" id="zfit">World</button><button type="button" class="t" id="zus">US</button><button type="button" class="t" id="zglobe" aria-pressed="false">Globe</button></div>
+  <div class="zoom wide"><button type="button" class="t" id="zfull">Full screen</button></div>
+  <div class="pop" id="pop" hidden></div>
+</div>
+<div class="legend" id="key"></div>
+</div>
+<p class="more"><a href="/guides/aviation.html">How the forecast is made and judged</a></p>
+<div id="after">
+<div id="causes"></div>
+<h2 id="listh">The surprises</h2>
+<div class="wrap"><table id="list"></table></div>
+<button type="button" class="all" id="all" hidden></button>
+</div>
+<p class="fine">Sources: pilot reports, NOAA Aviation Weather Center; measured turbulence, NOAA MADIS, open to the public after 48 hours; forecasts, ECMWF open data (IFS control) and NOAA HRRR and RRFS, turbulence indices computed here; lightning, NOAA GOES-R mappers. Map: Natural Earth. Not for flight planning.</p>
+</main>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); }, cv = $("cv"), g = cv.getContext("2d", { alpha: false }), box = $("map"), pop = $("pop");
+  var ROOT = "https://scorvec-store.b-cdn.net/assets/aviation/", STEP = 108e5, IDX = null, GEO = null, HOURS = [], TIMES = [], AHEAD = null, NORTH = null, got = {}, D = null, SHADE = null, shown = [], picked = null;
+  var ST = { tab: /[?&]tab=check\b/.test(location.search) ? "check" : "ahead", at: 0, h: -1, why: "", all: false, storms: true, band: 0, water: false, globe: /[?&]globe=1\b/.test(location.search), view: (/[?&]view=(world|wave|tops|cat|llws|ice)\b/.exec(location.search) || [0, "north"])[1] };
+  if (ST.tab === "check" && /^(tops|cat|llws|ice)$/.test(ST.view)) ST.view = "north";   // the storms' tops, the low sky and the icing are of the forecast alone
+  // the verdicts on a report, by the forecast's share of the sky at least as rough: moderate or worse in flagged air, in
+  // the air next to it, outside both; and none or light in flagged air
+  var SAID = [["Expected", "forecast in the top 5% within 75 km"], ["Partly expected", "top 20% within 75 km"], ["Surprises", "below the top 20% within 75 km"], ["Smooth all the same", "forecast in the top 5% within 75 km"]], HUE = ["#26734d", "#b67a00", "#b3202a", "#5d6a75"];
+  var WHY = { storm: "Thunderstorm near", said: "Mountain wave", hills: "Possible mountain wave", shear: "Strong wind shear", "": "No clear cause" }, CHIP = [["", "All"], ["storm", "Thunderstorm"], ["wave", "Mountain wave"], ["shear", "Wind shear"], ["none", "No clear cause"]];
+  var GRADE = ["No turbulence", "Light", "Light to moderate", "Moderate", "Moderate to severe", "Severe", "Extreme"];
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]; }); }
+  function ms(tag) { return Date.UTC(+tag.slice(0, 4), +tag.slice(4, 6) - 1, +tag.slice(6, 8), +tag.slice(8)); }
+  function clock(t) { return new Date(t).toISOString().slice(11, 16); }
+  function day(t) { var d = new Date(t); return d.getUTCDate() + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()]; }
+  function ahead() { return ST.tab === "ahead"; }
+  function waves() { return ST.view === "wave"; }
+  function tops() { return ST.view === "tops"; }
+  function one() { return ST.view === "ice" ? (ST.water ? ONE.icew : ICES[ST.band]) : ONE[ST.view]; } // a view whose picture is one layer, of the forecast alone
+  function low() { return !!(one() && one().list); } // the views on the finer map: the low sky's and the icing's
+  function lows(v) { var o = ONE[v || ST.view]; return (NORTH && o && o.list && NORTH[o.list] || []).filter(function (h) { return ms(h) > Date.now() - 18e5; }); } // the hours to come that have a view's pictures
+  function layer() { return waves() ? "north_wave" : one() ? one().folder : ST.view; } // the folder of the view's pictures
+  function cast() { return globe() ? AHEAD : NORTH; } // the forecast the view shows
+  function has() { return ahead() ? !!NORTH : !!(IDX.layers.north || []).length; } // whether there are maps of North America
+  function half() { return globe() ? STEP / 2 : STEP / 6; } // North America's maps come every hour, the world's every third
+  function span(t) { return day(t - half()) + ", " + clock(t - half()) + "\u2013" + clock(t + half()) + " UTC"; }
+  // the pilot's code for the aircraft -> its name, by size
+  var FLEET = {
+    "Wide-body": "A306 Airbus A300|A310 Airbus A310|A330 Airbus A330|A332 Airbus A330-200|A333 Airbus A330-300|A338 Airbus A330-800|A339 Airbus A330-900|A340 Airbus A340|A342 Airbus A340-200|A343 Airbus A340-300|A345 Airbus A340-500|A346 Airbus A340-600|A350 Airbus A350|A359 Airbus A350-900|A35K Airbus A350-1000|A388 Airbus A380|B744 Boeing 747-400|B747 Boeing 747|B748 Boeing 747-8|B762 Boeing 767-200|B763 Boeing 767-300|B764 Boeing 767-400|B767 Boeing 767|B772 Boeing 777-200|772 Boeing 777-200|B773 Boeing 777-300|B777 Boeing 777|B77L Boeing 777-200LR or freighter|B77W Boeing 777-300ER|77W Boeing 777-300ER|B787 Boeing 787|B788 Boeing 787-8|788 Boeing 787-8|B789 Boeing 787-9|789 Boeing 787-9|B78X Boeing 787-10|MD11 McDonnell Douglas MD-11",
+    "Narrow-body": "A318 Airbus A318|A319 Airbus A319|A320 Airbus A320|A321 Airbus A321|A19N Airbus A319neo|A20N Airbus A320neo|A21N Airbus A321neo|BCS1 Airbus A220-100|BCS3 Airbus A220-300|B712 Boeing 717|B733 Boeing 737-300|B734 Boeing 737-400|B735 Boeing 737-500|B736 Boeing 737-600|B737 Boeing 737-700|B738 Boeing 737-800|B739 Boeing 737-900|B37M Boeing 737 MAX 7|B38M Boeing 737 MAX 8|38M Boeing 737 MAX 8|B39M Boeing 737 MAX 9|B3XM Boeing 737 MAX 10|B752 Boeing 757-200|B753 Boeing 757-300|MD82 McDonnell Douglas MD-82|MD83 McDonnell Douglas MD-83|MD88 McDonnell Douglas MD-88|MD90 McDonnell Douglas MD-90",
+    "Regional jet": "CRJ Bombardier CRJ|CRJ1 Bombardier CRJ100|CRJ2 Bombardier CRJ200|CRJ7 Bombardier CRJ700|CRJ9 Bombardier CRJ900|CR9 Bombardier CRJ900|CRJX Bombardier CRJ1000|E135 Embraer 135|E145 Embraer 145|E45X Embraer 145XR|E170 Embraer 170|E175 Embraer 175|E75 Embraer 175|E75L Embraer 175|E75S Embraer 175|E190 Embraer 190|E195 Embraer 195|E290 Embraer E190-E2|E295 Embraer E195-E2|J328 Dornier 328JET",
+    "Turboprop": "DH8A Dash 8-100|DH8B Dash 8-200|DH8C Dash 8-300|DH8D Dash 8-400|AT43 ATR 42|AT45 ATR 42|AT46 ATR 42|AT72 ATR 72|AT75 ATR 72|AT76 ATR 72|SF34 Saab 340|B190 Beech 1900|SW4 Swearingen Metro|PC12 Pilatus PC-12|BE20 Beech King Air 200|B350 Beech King Air 350|BE9L Beech King Air 90|BE9T Beech King Air 90|TBM7 TBM 700|TBM8 TBM 850|TBM9 TBM 900|MU2 Mitsubishi MU-2|P180 Piaggio Avanti|C208 Cessna Caravan|C441 Cessna Conquest|P46T Piper Meridian|M600 Piper M600",
+    "Business jet": "C25A Cessna CJ2|C25B Cessna CJ3|C25C Cessna CJ4|C25M Cessna M2|C501 Cessna Citation I|C510 Cessna Mustang|C525 Cessna CitationJet|C550 Cessna Citation II|C55B Cessna Citation Bravo|C560 Cessna Citation V|C56X Cessna Citation Excel|C650 Cessna Citation III|C680 Cessna Citation Sovereign|C68A Cessna Citation Latitude|C700 Cessna Citation Longitude|C750 Cessna Citation X|CL30 Challenger 300|CL35 Challenger 350|CL60 Challenger 600|GLEX Bombardier Global Express|GL5T Bombardier Global 5000|GL7T Bombardier Global 7500|GLF4 Gulfstream IV|GLF5 Gulfstream V|GLF6 Gulfstream G650|GA5C Gulfstream G500|GA6C Gulfstream G600|GALX Gulfstream G200|G280 Gulfstream G280|E50P Embraer Phenom 100|E55P Embraer Phenom 300|E545 Embraer Praetor 500|E550 Embraer Praetor 600|F2TH Dassault Falcon 2000|F900 Dassault Falcon 900|FA20 Dassault Falcon 20|FA50 Dassault Falcon 50|FA7X Dassault Falcon 7X|FA8X Dassault Falcon 8X|H25B Hawker 800|BE40 Beechjet 400|PRM1 Beech Premier|LJ35 Learjet 35|LJ40 Learjet 40|LJ45 Learjet 45|LJ60 Learjet 60|LJ75 Learjet 75|SF50 Cirrus Vision Jet|HDJT HondaJet|PC24 Pilatus PC-24|EA50 Eclipse 500"
+  }, PLANE = {};
+  Object.keys(FLEET).forEach(function (g) { FLEET[g].split("|").forEach(function (x) { var i = x.indexOf(" "); PLANE[x.slice(0, i)] = x.slice(i + 1) + " (" + g.toLowerCase() + ")"; }); });
+  function plane(q) { return q.kind === "e" ? "Airliner, type not given" : PLANE[q.a] || (/^(|ALL|MULT|UNKN|ZZZZ|NMRS)$/.test(q.a) ? "Aircraft type not given" : "Aircraft code " + q.a); }
+  function level(q) { return "FL" + q.fl; }
+  function pct(a, b) { return b ? Math.round(100 * a / b) + "%" : "\u2013"; }
+
+  // ── the map: Web Mercator in units of the world's width, x wrapping round ─────────────────────────────────────
+  var V = { x: 0.52, y: 0.42, z: 1 }, W = 0, H = 0, world = 0, asked = 0;
+  // the drawn land and stations, wider than the view: a moving map shows this picture shifted and scaled, and it is
+  // drawn afresh when the map rests or its edge comes into view; z = 0: out of date
+  var B = { cv: document.createElement("canvas"), x: 0, y: 0, z: 0, w: 0, h: 0 }, rest = 0;
+  function mx(lon) { return lon / 360 + 0.5; }
+  function my(lat) { var s = Math.sin(Math.max(-84, Math.min(84, lat)) * Math.PI / 180); return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); }
+  function paths(list, close) {
+    var p = new Path2D();
+    list.forEach(function (l) {
+      for (var i = 0; i < l.length; i += 2) { var x = mx(l[i] / 100), y = my(l[i + 1] / 100); if (i) p.lineTo(x, y); else p.moveTo(x, y); }
+      if (close) p.closePath();
+    });
+    return p;
+  }
+  function fit() { // the smallest zoom shows the world once across, or fills the height
+    var dpr = window.devicePixelRatio || 1;
+    W = box.clientWidth; H = box.clientHeight; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    world = W && H ? Math.max(W, H / 0.72) : 0; B.z = 0;   // 0 until the box has both a width and a height
+    draw();
+  }
+  function least() { return Math.min(1, H / (0.88 * world)); } // from pole to pole, though the world then repeats sideways
+  function clamp() {
+    V.z = Math.max(least(), Math.min(60, V.z));
+    var h = H / (world * V.z) / 2;
+    V.y = Math.max(0.06 + h, Math.min(0.94 - h, V.y)); if (h > 0.44) V.y = 0.5;
+    V.x -= Math.floor(V.x);
+  }
+  function sx(x) { var d = x - V.x; d -= Math.round(d); return W / 2 + d * world * V.z; }
+  function sy(y) { return H / 2 + (y - V.y) * world * V.z; }
+  function draw() { if (!asked) asked = requestAnimationFrame(paint); }
+  // a pilot's report is a peak (two for severe), a measured one a disc; the colour is the verdict
+  function sign(c, x, y, q, s) {
+    c.lineJoin = c.lineCap = "round"; var hue = HUE[q.v];
+    if (q.kind === "e") { c.beginPath(); c.arc(x, y, s * 0.6, 0, 7); c.fillStyle = hue; c.fill(); c.lineWidth = 1.4; c.strokeStyle = "#fff"; c.stroke(); return; }
+    var path = function () {
+      c.beginPath();
+      if (q.v === 3) { c.moveTo(x - s * 0.7, y); c.lineTo(x + s * 0.7, y); return; }
+      c.moveTo(x - s, y + s * 0.6); c.lineTo(x, y - s * (q.sev ? 1 : 0.6)); c.lineTo(x + s, y + s * 0.6); if (q.sev) c.closePath();
+    };
+    path(); c.lineWidth = 5.5; c.strokeStyle = "rgba(255,255,255,0.95)"; c.stroke(); path(); c.lineWidth = 2.6; c.strokeStyle = hue; c.stroke();
+    if (q.sev) { c.fillStyle = hue; c.fill(); }
+  }
+  function size(q) { return (q.v === 3 ? 5 : q.sev ? 10 : 7.5) * (W < 700 ? 0.85 : V.z > 3 ? 1.2 : 1); }
+  // the share of the sky at least as rough, and its colour
+  var TONE = [[0.2, 251, 229, 178], [0.1, 246, 199, 122], [0.05, 234, 150, 66], [0.02, 206, 101, 38], [0.01, 150, 56, 22]];
+  // the flight level a storm's echo top reaches, and its colour; a picture of them counts in steps of 500 ft
+  var HIGH = [[200, 216, 205, 235], [250, 184, 163, 220], [300, 148, 118, 200], [350, 110, 76, 172], [400, 70, 38, 128]];
+  // the flight category, 1 to 4, from a mark just under it; and the knots of wind shear under 2,000 ft
+  var KIND = [[1.5, 64, 120, 214], [2.5, 222, 52, 44], [3.5, 196, 44, 196], [99, 196, 44, 196], [99, 196, 44, 196]];
+  var KNOTS = [[20, 178, 224, 214], [30, 112, 194, 182], [40, 48, 154, 150], [50, 10, 110, 118], [60, 4, 66, 84]];
+  // the views of one layer: their folder, their tones, and how many of a tone's own units one step of the picture is
+  var WATER = [[0.05, 150, 214, 240], [0.1, 86, 180, 233], [0.2, 30, 136, 214], [0.4, 20, 84, 170], [0.8, 14, 40, 110]]; // g/m³
+  var CHANCE = [0.2, 0.4, 0.6, 0.8, 0.95].map(function (c, k) { return [c].concat(WATER[k].slice(1)); }); // the icing potential, 0 to 1
+  var BANDS = ["All", "Below 5,000 ft", "5,000\u201310,000 ft", "FL100\u2013180", "FL180\u2013300"]; // of the icing potential, above the sea
+  var ICES = BANDS.map(function (b, k) { return { folder: "icep" + (k || "") + "_north", tones: CHANCE, per: 0.01, list: "ice", wet: true }; });
+  var LIKELY = 0.4, MUCH = 0.15; // a potential from which icing is likely, and kg/m² of supercooled water in the column that is much
+  var ONE = { tops: { folder: "top_north", tones: HIGH, per: 5 }, cat: { folder: "cat_north", tones: KIND, per: 1, list: "low" }, llws: { folder: "llws_north", tones: KNOTS, per: 1, list: "low" }, ice: ICES[0], icew: { folder: "ice_north", tones: WATER, per: 0.01, list: "ice" } };
+  // ── the shades, drawn by the graphics card at the screen's own sharpness ───────────────────────────────────────
+  // a pixel's longitude and latitude (uP: the map's middle x, y and pixels per world width, or the globe's middle and
+  // its radius) -> the forecast there, smooth between its cells, and the colour of the tone it reaches; round the
+  // roughest a line, where the mountain waves are a tint, over the storms' reach slanted lines, closer in the world's where the CAPE is large
+  var FRAG = ["#version 300 es", "precision highp float; precision highp int; precision highp sampler2D;",
+    "uniform sampler2D uV, uS; uniform vec3 uP; uniform vec2 uWH; uniform vec4 uG; uniform ivec2 uN; uniform float uCut[5]; uniform vec3 uTone[5]; uniform bvec4 uOn; uniform float uD, uA; uniform vec3 uH; out vec4 o;",
+    "const float PI = 3.14159265;",
+    "float px(sampler2D t, int i, int j) { return texelFetch(t, ivec2(uOn.x ? (i % uN.x + uN.x) % uN.x : clamp(i, 0, uN.x - 1), clamp(j, 0, uN.y - 1)), 0).r * 255.; }",
+    "vec4 cub(float f) { return vec4(((-.5 * f + 1.) * f - .5) * f, (1.5 * f - 2.5) * f * f + 1., ((-1.5 * f + 2.) * f + .5) * f, (.5 * f - .5) * f * f); }",
+    "void main() {",
+    "  vec2 q = vec2(gl_FragCoord.x, uWH.y - gl_FragCoord.y) - .5 * uWH; float lon, lat;",
+    "  if (uOn.y) { vec2 v = vec2(q.x, -q.y) / uP.z; float r = dot(v, v); if (r > 1.) discard; float z = sqrt(1. - r), a = sin(uP.y), b = cos(uP.y); lat = asin(clamp(v.y * b + z * a, -1., 1.)); lon = uP.x + atan(v.x, z * b - v.y * a); }",
+    "  else { lon = (uP.x + q.x / uP.z - .5) * 2. * PI; lat = atan(sinh((.5 - uP.y - q.y / uP.z) * 2. * PI)); }",
+    "  float x = mod(degrees(lon) - uG.x, 360.) / uG.y, y = (degrees(lat) - uG.z) / uG.w; bool off = y < -.5 || y > float(uN.y) - .5 || (!uOn.x && x > float(uN.x - 1));",
+    "  int i = int(floor(x)), j = int(floor(y)); float f = x - float(i), g = y - float(j);",
+    "  vec4 w = vec4((1. - f) * (1. - g), f * (1. - g), (1. - f) * g, f * g), c = vec4(px(uV, i, j), px(uV, i + 1, j), px(uV, i, j + 1), px(uV, i + 1, j + 1)), ok = step(.5, c);",
+    "  float in_ = dot(w, ok), v = dot(w * ok, c) / max(in_, 1e-3), wave = dot(w, step(1.5, c)), storm = 0., large = 0.;",
+    "  if (uOn.w) { vec4 s = vec4(px(uS, i, j), px(uS, i + 1, j), px(uS, i, j + 1), px(uS, i + 1, j + 1)); storm = dot(w, step(64., s)); large = uOn.x ? dot(w, step(192., s)) : 0.; }",
+    "  if (in_ > .999) { vec4 a = cub(f), b = cub(g); float t = 0., l = 255.; for (int m = 0; m < 4; m++) for (int n = 0; n < 4; n++) { float k = px(uV, i + n - 1, j + m - 1); l = min(l, k); t += a[n] * b[m] * k; } if (l > .5) v = t; }",
+    "  float e = max(fwidth(v), 1e-3), es = max(fwidth(storm), 1e-3); if (off || in_ < .5) { o = vec4(0.); return; }",
+    "  vec4 r = vec4(0.); if (uOn.z) r = mix(vec4(.871, .898, .902, 1.), vec4(.698, .804, .871, 1.), step(.5, wave)) * .84;",
+    "  for (int k = 0; k < 5; k++) r = mix(r, vec4(uTone[k], 1.) * uA, clamp((v - uCut[k]) / e + .5, 0., 1.));",
+    "  if (uOn.w || !uOn.x && !uOn.z) { float d = abs(v - uCut[4]) / e; if (uD > 0.) r = mix(r, vec4(.2, .063, .039, 1.), clamp(.75 * uD + .5 - d, 0., 1.)); }",
+    "  if (storm > .5 && (mod(gl_FragCoord.x - gl_FragCoord.y, (large > .5 ? 3.5 : 7.) * abs(uD)) < 1.5 * abs(uD) || (storm - .5) / es < 1.6 * abs(uD))) r = vec4(uH, 1.);",
+    "  o = r;", "}"].join("\n");
+  var GL = (function () {
+    var c = document.createElement("canvas"), gl = c.getContext("webgl2", { premultipliedAlpha: true, antialias: false }), at = {}, lost = false;
+    function start() {
+      var pr = gl.createProgram(); at = {};
+      [[gl.VERTEX_SHADER, "#version 300 es\nin vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }"], [gl.FRAGMENT_SHADER, FRAG]].forEach(function (x) {
+        var h = gl.createShader(x[0]); gl.shaderSource(h, x[1]); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(h)); gl.attachShader(pr, h);
+      });
+      gl.bindAttribLocation(pr, 0, "p"); gl.linkProgram(pr); gl.useProgram(pr);
+      ["uV", "uS", "uP", "uWH", "uG", "uN", "uCut", "uTone", "uOn", "uD", "uA", "uH"].forEach(function (n) { at[n] = gl.getUniformLocation(pr, n); });
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.uniform1i(at.uV, 0); gl.uniform1i(at.uS, 1);
+      [0, 1].forEach(function (k) {
+        gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+        [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach(function (n) { gl.texParameteri(gl.TEXTURE_2D, n, gl.NEAREST); });
+        [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(function (n) { gl.texParameteri(gl.TEXTURE_2D, n, gl.CLAMP_TO_EDGE); });
+      });
+    }
+    if (!gl) return null;
+    start();
+    c.addEventListener("webglcontextlost", function (e) { e.preventDefault(); lost = true; });
+    c.addEventListener("webglcontextrestored", function () { lost = false; start(); if (SHADE) SHADE.sent = false; B.z = 0; draw(); });
+    return function (s, w, h, p, round, dpr) { // the shades of s over w x h pixels
+      if (lost) return null;
+      if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+      if (!s.sent) {
+        [s.v, s.storm].forEach(function (a, k) { if (a) { gl.activeTexture(gl.TEXTURE0 + k); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, s.w, s.h, 0, gl.RED, gl.UNSIGNED_BYTE, a); } });
+        s.sent = true;
+      }
+      gl.viewport(0, 0, w, h); gl.uniform2f(at.uWH, w, h); gl.uniform3fv(at.uP, p); gl.uniform4fv(at.uG, [s.d.lon[0], s.d.lon[1], s.d.lat[0], s.d.lat[1]]); gl.uniform2i(at.uN, s.w, s.h);
+      gl.uniform3fv(at.uTone, [].concat.apply([], (s.one ? s.one.tones : TONE).map(function (t) { return t.slice(1).map(function (v) { return v / 255; }); })));
+      gl.uniform1fv(at.uCut, s.one ? s.one.tones.map(function (t) { return t[0] / s.one.per; }) : TONE.map(function (t) { return -Math.log10(t[0]) * s.d.steps; })); gl.uniform4i(at.uOn, s.w * s.d.lon[1] > 359, round, s.wave, !!s.storm); gl.uniform1f(at.uD, s.risk ? dpr : -dpr); gl.uniform1f(at.uA, s.one && s.one !== ONE.tops ? 0.92 : 0.78); gl.uniform3fv(at.uH, s.one && s.one.wet ? [0.98, 0.66, 0.1] : [0.353, 0.227, 0.588]); // lines that show on the icing's blues // the low sky's shades are denser
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); return c;
+    };
+  })();
+  function wet(v, path) { // where icing is likely and the column holds much supercooled water: 255, as the storms' reach is marked
+    for (var i = 0; i < v.length; i++) path[i] = v[i] >= 100 * LIKELY && path[i] >= 100 * MUCH ? 255 : 0;
+    return path;
+  }
+  function highest(img, n, all) { // the picture's layers one under another -> the chosen one, or the highest of all at each place
+    var w = img.naturalWidth, h = img.naturalHeight / n, a = document.createElement("canvas"), c = a.getContext("2d", { willReadFrequently: true }), out = new Uint8Array(w * h);
+    a.width = w; a.height = h * n; c.drawImage(img, 0, 0);
+    for (var k = 0; k < n; k++) if (all || ST.h < 0 || k === ST.h) { var p = c.getImageData(0, k * h, w, h).data; for (var i = 0; i < out.length; i++) if (p[4 * i] > out[i]) out[i] = p[4 * i]; }
+    return out;
+  }
+  function summits(area, top, w, h, d) { // the highest echo top of each storm area and where it is, the highest first
+    var seen = new Uint8Array(w * h), out = [], todo = [];
+    for (var s = 0; s < area.length; s++) {
+      if (!area[s] || seen[s]) continue;
+      var best = 0, at = s; todo.push(s); seen[s] = 1;
+      while (todo.length) {
+        var c = todo.pop(), x = c % w;
+        if (top[c] > best) { best = top[c]; at = c; }
+        [x ? c - 1 : -1, x < w - 1 ? c + 1 : -1, c - w, c + w].forEach(function (q) { if (q >= 0 && q < area.length && area[q] && !seen[q]) { seen[q] = 1; todo.push(q); } });
+      }
+      if (best) { var lon = d.lon[0] + (at % w) * d.lon[1], lat = d.lat[0] + Math.floor(at / w) * d.lat[1]; out.push({ lon: lon, y: lat, X: mx(lon), Y: my(lat), fl: 5 * best }); }
+    }
+    return out.sort(function (a, b) { return b.fl - a.fl; });
+  }
+  function shade(img, d, storm, top) { // the view's picture ready for the graphics card; the tops' own has one layer, and the storms' reach marks its areas
+    var n = d.levels.length, o = one(), high = !!o, s = { v: highest(img, high ? 1 : n, high), storm: storm && !high ? highest(storm, n) : storm && o.wet ? wet(highest(img, 1, true), highest(storm, 1, true)) : null, w: img.naturalWidth, h: img.naturalHeight / (high ? 1 : n), d: d, wave: waves(), risk: ahead() && ST.view === "north", one: o, sent: false };
+    s.tops = low() ? [] : high ? summits(storm ? highest(storm, n, true) : s.v, s.v, s.w, s.h, d) : s.storm && top ? summits(s.storm, highest(top, 1, true), s.w, s.h, d) : [];
+    return s;
+  }
+  function base() {
+    var dpr = window.devicePixelRatio || 1, s = world * V.z, k = Math.max(1.1, Math.min(2, Math.sqrt(9e6 / (W * H * dpr * dpr)))), b = B.cv, c = b.getContext("2d", { alpha: false });
+    var w = Math.round(W * k * dpr), h = Math.round(H * k * dpr);
+    if (b.width !== w || b.height !== h) { b.width = w; b.height = h; }
+    B.x = V.x; B.y = V.y; B.z = V.z; B.w = w / dpr; B.h = h / dpr;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = "#dfe8ee"; c.fillRect(0, 0, w, h); c.lineJoin = "round";
+    var each = function (f) {
+      for (var o = -2; o <= 2; o++) {
+        var left = B.w / 2 + (o - V.x) * s, top = B.h / 2 - V.y * s;
+        if (GEO && left < B.w && left + s > 0) { c.setTransform(dpr * s, 0, 0, dpr * s, dpr * left, dpr * top); f(); }
+      }
+    };
+    each(function () { c.fillStyle = "#f6f4ee"; c.fill(GEO.land, "evenodd"); c.fillStyle = "#dfe8ee"; c.fill(GEO.lakes); });
+    var top = SHADE && GL && GL(SHADE, w, h, [V.x, V.y, s * dpr], false, dpr);
+    if (top) { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(top, 0, 0); }
+    each(function () {
+      c.strokeStyle = "#8d887c"; c.lineWidth = 0.9 / s; c.stroke(GEO.land);
+      if (V.z > 2.5) { c.strokeStyle = "#b9b4a7"; c.lineWidth = 0.8 / s; c.stroke(GEO.states); }
+      c.strokeStyle = "#7c776b"; c.lineWidth = 0.9 / s; c.stroke(GEO.borders);
+    });
+  }
+  // ── the globe: Q its middle and zoom, turned under the hand and drawn afresh every time ─────────────────────────
+  var Q = { lon: -60, lat: 35, z: 1 }, RAD = Math.PI / 180;
+  function radius() { return 0.47 * Math.min(W, H) * Q.z; }
+  function facing() { // longitude, latitude -> [x, y, whether on this side]
+    var r = radius(), a = Math.sin(Q.lat * RAD), b = Math.cos(Q.lat * RAD);
+    return function (lon, lat) {
+      var d = (lon - Q.lon) * RAD, l = lat * RAD, k = Math.cos(l), x = k * Math.sin(d), y = b * Math.sin(l) - a * k * Math.cos(d);
+      return [W / 2 + r * x, H / 2 - r * y, a * Math.sin(l) + b * k * Math.cos(d) >= 0, x, y];
+    };
+  }
+  function ball(dpr) {
+    var at = facing(), r = radius(), few = hands() || motion ? 3 : 1;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = "#fbfaf6"; g.fillRect(0, 0, W, H); g.lineJoin = "round";
+    g.beginPath(); g.arc(W / 2, H / 2, r, 0, 7); g.fillStyle = "#dfe8ee"; g.fill();
+    var trace = function (list, close) { // a filled outline is carried round the rim where it passes behind
+      g.beginPath();
+      list.forEach(function (l) {
+        if (close && few > 1 && l.length < 24) return;
+        for (var i = 0, pen = false, any = !close; close && !any && i < l.length; i += 2 * few) any = at(l[i] / 100, l[i + 1] / 100)[2];
+        if (!any) return;
+        for (i = 0; i < l.length; i += 2 * few) {
+          var q = at(l[i] / 100, l[i + 1] / 100);
+          if (!q[2]) { if (!close) { pen = false; continue; } var k = r / Math.max(1e-6, Math.hypot(q[3], q[4])); q = [W / 2 + k * q[3], H / 2 - k * q[4]]; }
+          if (pen) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); pen = true;
+        }
+        if (close) g.closePath();
+      });
+    };
+    if (GEO) { trace(GEO.raw.land, true); g.fillStyle = "#f6f4ee"; g.fill("evenodd"); trace(GEO.raw.lakes, true); g.fillStyle = "#dfe8ee"; g.fill(); }
+    var top = SHADE && GL && GL(SHADE, cv.width, cv.height, [Q.lon * RAD, Q.lat * RAD, r * dpr], true, dpr);
+    if (top) g.drawImage(top, 0, 0, W, H);
+    if (GEO) [["land", "#8d887c"], ["states", "#b9b4a7"], ["borders", "#7c776b"]].forEach(function (n) { if (n[0] !== "states" || Q.z > 1.6 && few === 1) { trace(GEO.raw[n[0]], false); g.strokeStyle = n[1]; g.lineWidth = 0.9; g.stroke(); } });
+    g.beginPath(); g.arc(W / 2, H / 2, r, 0, 7); g.strokeStyle = "#8d887c"; g.lineWidth = 1; g.stroke();
+  }
+  function spot(q) { // a report's place on the map, or null on the globe's far side
+    if (!ST.globe) return [sx(q.X), sy(q.Y)];
+    var p = facing()(q.lon, q.y); return p[2] ? p : null;
+  }
+  function under() { // where the picture lies in the view, or null if it does not cover it
+    if (!B.z) return null;
+    var s = world * V.z, f = V.z / B.z, d = B.x - V.x, w = B.w * f, h = B.h * f;
+    var x = W / 2 + (d - Math.round(d)) * s - w / 2, y = H / 2 + (B.y - V.y) * s - h / 2;
+    return f > 3 || x > 0.5 || y > 0.5 || x + w < W - 0.5 || y + h < H - 0.5 ? null : [x, y, w, h];
+  }
+  function settle() { rest = 0; if (hands() || motion) { rest = setTimeout(settle, 150); return; } B.z = 0; draw(); }
+  function graticule() { // assets/graticule.js, over the land and under the marks
+    var s = world * V.z, at = facing(), r0 = radius(), a0 = Math.sin(Q.lat * RAD), b0 = Math.cos(Q.lat * RAD), q = ST.globe ? Graticule.of({ w: W, h: H, flat: false,
+      ll: function (x, y) { x = (x - W / 2) / r0; y = (H / 2 - y) / r0; var z = 1 - x * x - y * y; if (z < 0) return null; z = Math.sqrt(z); return [Q.lon + Math.atan2(x, z * b0 - y * a0) / RAD, Math.asin(Math.max(-1, Math.min(1, y * b0 + z * a0))) / RAD]; },
+      px: function (lon, lat) { var p = at(lon, lat); return p[2] ? p : null; } }) : Graticule.of({ w: W, h: H, flat: true,
+      ll: function (x, y) { return [(V.x + (x - W / 2) / s - 0.5) * 360, Math.atan(Math.sinh((0.5 - V.y - (y - H / 2) / s) * 2 * Math.PI)) * 180 / Math.PI]; },
+      px: function (lon, lat) { return [W / 2 + (mx(lon) - V.x) * s, sy(my(lat))]; } });
+    Graticule.lines(g, q, { ink: "rgba(61,59,55,0.32)" }); 
+    var a = cv.getBoundingClientRect(), k = $("key").getBoundingClientRect(), l = k.left - a.left - 3, t = k.top - a.top - 3, r = k.right - a.left + 3, b = k.bottom - a.top + 3;
+    Graticule.names(g, q, { occ: { hits: function (n) { return n[0] < r && n[2] > l && n[1] < b && n[3] > t; }, add: function () {} } });   // clear of the key
+  }
+  function paint() {
+    asked = 0; if (!world) return; clamp();   // not laid out yet
+    var dpr = window.devicePixelRatio || 1, u = ST.globe || under();
+    if (!u) { base(); u = under(); }
+    if (ST.globe) { if (hands() || motion) { clearTimeout(rest); rest = setTimeout(settle, 150); } } else if (V.x !== B.x || V.y !== B.y || V.z !== B.z) { clearTimeout(rest); rest = setTimeout(settle, 150); }
+    if (!ST.globe && V.z === B.z) { u[0] = Math.round(u[0] * dpr) / dpr; u[1] = Math.round(u[1] * dpr) / dpr; }   // whole pixels keep it sharp
+    if (ST.globe) ball(dpr); else { g.setTransform(dpr, 0, 0, dpr, 0, 0); g.drawImage(B.cv, u[0], u[1], u[2], u[3]); }
+    graticule();
+    if (SHADE && SHADE.tops.length) { // every storm area's highest top, the highest first and none over another or under the key
+      var a = cv.getBoundingClientRect(), k = $("key").getBoundingClientRect(), taken = [[(k.left + k.right) / 2 - a.left, (k.top + k.bottom) / 2 - a.top, k.width / 2, k.height / 2]];
+      g.font = "600 14px 'Source Sans 3', Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round"; g.lineWidth = 4; g.strokeStyle = "rgba(255,255,255,0.92)"; g.fillStyle = "#3d2470";
+      SHADE.tops.forEach(function (q) {
+        var p = spot(q); if (!p || p[0] < 0 || p[0] > W || p[1] < 0 || p[1] > H) return;
+        var t = "FL" + 10 * Math.round(q.fl / 10), hw = g.measureText(t).width / 2 + 4;
+        if (taken.some(function (u) { return Math.abs(u[0] - p[0]) < u[2] + hw && Math.abs(u[1] - p[1]) < u[3] + 10; })) return;
+        taken.push([p[0], p[1], hw, 10]); g.strokeText(t, p[0], p[1]); g.fillText(t, p[0], p[1]);
+      });
+    }
+    shown.forEach(function (q) { var p = spot(q); if (p && p[0] > -15 && p[0] < W + 15 && p[1] > -15 && p[1] < H + 15) sign(g, p[0], p[1], q, size(q)); });   // the surprises last, on top
+    var on = picked && spot(picked); if (on) { g.beginPath(); g.arc(on[0], on[1], 15, 0, 7); g.lineWidth = 2.5; g.strokeStyle = "#161513"; g.stroke(); }
+    place();
+  }
+  function near(px, py, reach) { // the report under the pointer; of several, the one on top
+    var best = null, d0 = 1e9;
+    shown.forEach(function (q) { var p = spot(q); if (!p) return; var a = p[0] - px, b = p[1] - py, d = a * a + b * b; if (d < reach * reach && d - 0.1 <= d0) { d0 = d; best = q; } });
+    return best;
+  }
+  function place() {
+    if (!picked) { pop.hidden = true; return; }
+    var p = spot(picked), x = p ? p[0] : -1, y = p ? p[1] : -1;
+    if (x < 0 || x > W || y < 0 || y > H) { pop.hidden = true; return; }
+    pop.hidden = false;
+    var w = pop.offsetWidth, h = pop.offsetHeight;
+    pop.style.left = Math.max(8, Math.min(W - w - 8, x - w / 2)) + "px"; pop.style.top = (y - h - 20 > 6 ? y - h - 20 : Math.min(H - h - 6, y + 20)) + "px";
+  }
+  function title(q) { return q.kind === "e" ? "Measured, EDR " + q.value.toFixed(2) : GRADE[q.value] + (q.value ? " turbulence" : ""); }
+  function sky(s) { return s <= 0.2 ? "Top " + Math.max(1, Math.ceil(s * 100)) + "%" : "Rougher than " + Math.round(100 - s * 100) + "% of winter air"; } // where the forecast ranks the air, by the share of the sky at least as rough
+  function pick(q) {
+    picked = q;
+    if (q) pop.innerHTML = "<b class=\"v" + q.v + "\" style=\"color:var(--deep)\">" + ["Expected", "Partly expected", "A surprise", "Smooth in top 5% air"][q.v] + "</b><span class=\"k\">" + title(q) + "</span>, " + level(q) + "<br>" + esc(plane(q)) + "<br>Forecast there: " + sky(q.here).toLowerCase() + (q.v < 3 && q.share < q.here ? "<br>Within 75 km: " + sky(q.share).toLowerCase() : "") + "<br>" + (q.v < 3 ? "Likely cause: " + WHY[q.why].toLowerCase() + "<br>" : "") + "<span class=\"q\">" + day(q.t0) + ", " + clock(q.t0) + " UTC, " + (q.kind === "e" ? "airliner" : "pilot") + "</span>";
+    draw();
+  }
+  function zoom(f, px, py) { // the globe about its middle
+    if (ST.globe) { Q.z = Math.max(1, Math.min(14, Q.z * f)); draw(); return; }
+    var s = world * V.z, x = V.x + (px - W / 2) / s, y = V.y + (py - H / 2) / s;
+    V.z = Math.max(least(), Math.min(60, V.z * f)); s = world * V.z; V.x = x - (px - W / 2) / s; V.y = y - (py - H / 2) / s; draw();
+  }
+  function pan(dx, dy) {
+    if (ST.globe) { var k = 1 / (RAD * radius()); Q.lon = ((Q.lon - dx * k + 180) % 360 + 360) % 360 - 180; Q.lat = Math.max(-90, Math.min(90, Q.lat + dy * k)); draw(); return; }
+    V.x -= dx / (world * V.z); V.y -= dy / (world * V.z); draw();
+  }
+  // motion after the hand: a flick glides on, a button or a double tap zooms in steps; a touch stops either
+  var motion = 0, still = matchMedia("(prefers-reduced-motion: reduce)");
+  function stop() { cancelAnimationFrame(motion); motion = 0; }
+  function run(step) { // step(ms since the last frame) says whether to go on
+    var last = performance.now(); stop();
+    motion = requestAnimationFrame(function tick(now) { var dt = Math.max(0, now - last); last = now; motion = step(dt) ? requestAnimationFrame(tick) : 0; });
+  }
+  function glide(vx, vy) {
+    if (still.matches) return;
+    var cap = Math.min(1, 2.5 / Math.hypot(vx, vy)); vx *= cap; vy *= cap;
+    run(function (dt) { pan(vx * dt, vy * dt); var k = Math.exp(-dt / 300); vx *= k; vy *= k; return Math.hypot(vx, vy) > 0.02; });
+  }
+  function step(f, px, py) {
+    var t = 0, all = Math.log(f);
+    if (still.matches) { zoom(f, px, py); return; }
+    run(function (dt) { var d = Math.min(dt, 220 - t); t += d; zoom(Math.exp(all * d / 220), px, py); return t < 220; });
+  }
+
+  // P: the fingers (or the mouse) on the map; from: where a possible tap began, null once it is a drag or a pinch
+  var P = {}, from = null, flick = [0, 0, 0], tap = [0, 0, 0];
+  function hands() { return Object.keys(P).length; }
+  function at(e) { var b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; }
+  cv.addEventListener("pointerdown", function (e) {
+    var q = at(e);
+    cv.setPointerCapture(e.pointerId); from = hands() || motion ? null : q; stop(); P[e.pointerId] = q; flick = [0, 0, e.timeStamp]; cv.classList.add("drag");
+  });
+  cv.addEventListener("pointermove", function (e) {
+    var q = at(e), was = P[e.pointerId];
+    if (!was) { if (e.pointerType === "mouse") { var r = near(q[0], q[1], 10); cv.classList.toggle("over", !!r); if (r !== picked && (r || !cv.kept)) { cv.kept = false; pick(r); } } return; }
+    var o = P[Object.keys(P).filter(function (n) { return +n !== e.pointerId; })[0]];
+    if (o) { // the spot between the fingers stays between them
+      var d = Math.hypot(was[0] - o[0], was[1] - o[1]), mid = [(q[0] + o[0]) / 2, (q[1] + o[1]) / 2];
+      pan((q[0] - was[0]) / 2, (q[1] - was[1]) / 2);
+      if (d > 1) zoom(Math.hypot(q[0] - o[0], q[1] - o[1]) / d, mid[0], mid[1]);
+    } else {
+      if (from && Math.hypot(q[0] - from[0], q[1] - from[1]) < 8) return;   // a tap is never quite still
+      from = null; pan(q[0] - was[0], q[1] - was[1]);
+      var dt = Math.max(1, e.timeStamp - flick[2]), k = 1 - Math.exp(-dt / 40);
+      flick = [flick[0] + k * ((q[0] - was[0]) / dt - flick[0]), flick[1] + k * ((q[1] - was[1]) / dt - flick[1]), e.timeStamp];
+    }
+    P[e.pointerId] = q;
+  });
+  function up(e) {
+    if (!P[e.pointerId]) return;
+    delete P[e.pointerId];
+    if (hands()) { flick = [0, 0, e.timeStamp]; return; }
+    cv.classList.remove("drag");
+    if (e.type !== "pointerup") return;
+    var q = at(e);
+    if (!from) { if (e.timeStamp - flick[2] < 60 && Math.hypot(flick[0], flick[1]) > 0.15) glide(flick[0], flick[1]); return; }
+    if (e.timeStamp - tap[2] < 320 && Math.hypot(q[0] - tap[0], q[1] - tap[1]) < 30) { tap = [0, 0, 0]; step(2.5, q[0], q[1]); return; }
+    tap = [q[0], q[1], e.timeStamp];
+    var r = near(q[0], q[1], e.pointerType === "mouse" ? 12 : 24); cv.kept = !!r; pick(r);
+  }
+  cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+  cv.addEventListener("wheel", function (e) { e.preventDefault(); stop(); var q = at(e); zoom(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0022)), q[0], q[1]); }, { passive: false });
+  cv.addEventListener("keydown", function (e) {
+    var m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (m) { stop(); pan(-80 * m[0], -80 * m[1]); } else if (e.key === "+" || e.key === "=") step(1.5, W / 2, H / 2); else if (e.key === "-") step(1 / 1.5, W / 2, H / 2); else return;
+    e.preventDefault();
+  });
+  $("zin").onclick = function () { step(2, W / 2, H / 2); };
+  $("zout").onclick = function () { step(1 / 2, W / 2, H / 2); };
+  function to(lon, lat, wide, high, z) { stop(); V = { x: mx(lon), y: my(lat), z: Math.max(1, Math.min(W / (world * wide), H / (world * high))) }; Q = { lon: lon, lat: lat, z: z }; pick(null); }
+  $("zfit").onclick = function () { if (globe()) { stop(); V = { x: 0.52, y: 0.47, z: 1 }; Q = { lon: -40, lat: 25, z: 1 }; pick(null); } else to(-106, 50, 0.34, 0.2, 1.7); };
+  $("zus").onclick = function () { to(-96, 39, 0.19, 0.115, 2.1); };
+  $("zglobe").onclick = function () { stop(); ST.globe = !ST.globe; B.z = 0; look(); link(); pick(null); };
+  function full(on) { box.classList.toggle("full", on); document.documentElement.style.overflow = on ? "hidden" : ""; $("zfull").textContent = on ? "Close" : "Full screen"; }
+  $("zfull").onclick = function () { full(!box.classList.contains("full")); };
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") full(false); });
+  new ResizeObserver(fit).observe(box);
+
+
+  // ── the hours, the verdicts and the list ──────────────────────────────────────────────────────────────────────
+  function read(h) { // an hour's reports with their verdicts
+    return got[h] = got[h] || fetch(ROOT + "expected/" + h + ".json?v=" + IDX.made.replace(/\D/g, "")).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) {
+      var t = ms(h);
+      var judged = function (r, here, near) { // by the forecast within reach of the report
+        var bad = r[7] === "p" ? r[8] >= 3 : r[8] >= 0.2, calm = r[7] === "p" ? r[8] <= 1 : r[8] < 0.1;
+        return { t0: t + r[0] * 6e4, X: mx(r[2]), Y: my(r[1]), y: r[1], lon: r[2], fl: r[3], k: r[4], share: near, here: here, why: r[6], kind: r[7], value: r[8], a: r[9], sev: r[7] === "p" ? r[8] >= 4 : r[8] >= 0.45,
+          v: bad ? near <= d.flag ? 0 : near <= d.raised ? 1 : 2 : calm && here <= d.flag ? 3 : -1, calm: calm };
+      };
+      d.both = { world: d.rows.map(function (r) { return judged(r, r[5], r[10]); }), north: [], wave: [] };
+      if (d.area) d.rows.forEach(function (r) { // the two models' share and the mountain waves', each there and nearby
+        if (r.length < 15) return;
+        d.both.north.push(judged(r, r[11], r[12])); if (r[6] === "said" && r[13] !== null) d.both.wave.push(judged(r, r[13], r[14]));
+      });
+      return d;
+    }).catch(function () { delete got[h]; return null; });
+  }
+  function wanted(q) { return q.v >= 0 && (ST.h < 0 || q.k === ST.h) && (!ST.why || q.v < 3 && (ST.why === "wave" ? q.why === "said" || q.why === "hills" : ST.why === "none" ? !q.why : q.why === ST.why)); }
+  function once(all) { // reports of one patch of air, a degree across and three hours long, count once: its worst
+    var by = {};
+    all.forEach(function (q) { var c = [Math.floor(q.y), Math.floor(q.lon), q.k, Math.round(q.t0 / STEP)].join(), was = by[c], r = q.v < 0 ? 1 : q.v === 3 ? 0 : 2 + q.sev; if (!was || r > was.r) by[c] = { r: r, q: q }; });
+    return Object.keys(by).map(function (c) { return by[c].q; });
+  }
+  function globe() { return ST.view === "world"; }
+  function storms() { return ahead() && !waves() && !one(); } // the views that can show them
+  var turn = 0;
+  function levels(d) {
+    var ice = ST.view === "ice", at = ice ? ST.band : ST.h;
+    put("heights", (ice ? BANDS.map(function (b, k) { return [String(k), b]; }) : [["-1", "All"]].concat(d.levels.map(function (l, k) { return [String(k), "FL" + Math.round(l[0] / 10) * 10 + "\u2013" + Math.round(l[1] / 10) * 10]; }))).map(function (b) { return "<button type=\"button\" data-v=\"" + b[0] + "\" aria-pressed=\"" + (+b[0] === at) + "\">" + b[1] + "</button>"; }).join(""));
+  }
+  var pics = {};
+  function picture(src) { // kept, so that stepping back and forth does not wait
+    return pics[src] = pics[src] || new Promise(function (done) {
+      var img = new Image(); img.crossOrigin = "anonymous"; img.onload = function () { done(img); }; img.onerror = function () { delete pics[src]; done(null); }; img.src = src;
+    });
+  }
+  function sources(src) { // the view's picture, the storms' reach and, over North America, their echo tops
+    if (tops()) return [src, src.replace("/top_north/", "/storm_north/")];
+    if (ST.view === "ice" && !ST.water) return [src, src.replace(/\/icep\d?_north\//, "/icex_north/")]; // with the supercooled water's path
+    return [src].concat(storms() && ST.storms ? [src.replace("/north/", "/storm_north/").replace("/world/", "/storm_world/")].concat(globe() ? [] : src.replace("/north/", "/top_north/")) : []);
+  }
+  function blank() { // another view starts from an empty map; another hour keeps the last one until its own is there
+    var now = ST.tab + ST.view; if (blank.last !== now) { blank.last = now; SHADE = null; pics = {}; B.z = 0; }
+  }
+  function put(id, html) { if (put[id] !== html) { put[id] = html; $(id).innerHTML = html; } }
+  function show(src, d, mine) { // the forecast's picture of the hour, once it is there
+    Promise.all(sources(src).map(picture)).then(function (p) {
+      if (mine !== turn) return;
+      if (!p[0]) { SHADE = null; B.z = 0; draw(); return; }
+      var g = globe() || ahead() ? d : d.area;
+      if (low() && d.span) g = { lat: [d.span[0], (d.span[1] - d.span[0]) / (p[0].naturalHeight - 1)], lon: [d.span[2], (d.span[3] - d.span[2]) / (p[0].naturalWidth - 1)] }; // the low sky's own, finer grid over the same span
+      SHADE = shade(p[0], { levels: d.levels, steps: d.steps, lat: g.lat, lon: g.lon }, p[1], p[2]); B.z = 0; draw();
+    });
+  }
+  function coming() { // an hour of the forecast
+    var h = TIMES[ST.at], t = ms(h), F = cast(), run = ms(F.run), mine = ++turn, file = function (h) { return ROOT + "ahead/" + F.run + "/" + layer() + "/" + h + ".png"; }; D = F; shown = []; picked = null; blank();
+    $("end").value = ST.at; $("endout").textContent = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(t).getUTCDay()] + " " + day(t) + ", " + clock(t) + " UTC, " + (t - run) / 36e5 + " h ahead";
+    $("lede").textContent = (waves() ? "Mountain wave turbulence near and downwind of high ranges, from the " : tops() ? "The tops of the storms that reach flight level 200, from the " : ST.view === "cat" ? "Flight category by the models' ceiling and visibility, from the " : ST.view === "llws" ? "The wind's change between the surface and 2,000 ft above ground, from the " : ST.view === "ice" ? (ST.water ? "Supercooled liquid water, which freezes onto an aircraft, from the " : "Icing potential, and where much supercooled water makes moderate icing more likely, from the ") : "Clear-air turbulence from the ") + (globe() ? "IFS" : tops() ? "HRRR" : low() ? "HRRR and RRFS" : "HRRR, RRFS and IFS") + ", run of " + clock(run) + " UTC on " + day(run) + ".";
+    levels(D); key(); draw(); show(file(h), D, mine);
+    TIMES.slice(Math.max(0, ST.at - 4), ST.at + 9).forEach(function (h) { sources(file(h)).forEach(picture); });
+  }
+  function load() {
+    if (ahead()) { coming(); return; }
+    var h = TIMES[ST.at], at = ms(h), end = at + half(), begin = end - 864e5, mine = ++turn; $("end").value = ST.at; $("endout").textContent = span(at);
+    var last = HOURS.filter(function (x) { return ms(x) + STEP / 2 > begin && ms(x) - STEP / 2 < end; });
+    Promise.all(last.map(read)).then(function (all) {
+      if (mine !== turn) return;
+      D = all[all.length - 1]; picked = load.keep || null; load.keep = null; blank();
+      if (!D) { shown = []; SHADE = null; B.z = 0; draw(); return; }
+      load.day = [].concat.apply([], all.filter(Boolean).map(function (d) { return d.both[ST.view]; })).filter(function (q) { return q.t0 >= begin && q.t0 < end; }); load.hours = Math.round((end - Math.max(begin, ms(HOURS[0]) - STEP / 2)) / 36e5);
+      load.early = globe() ? D.early : (D.hours || []).some(function (x) { return x[0] === Math.round((at - ms(D.valid)) / 36e5) && x[1]; });
+      levels(D);
+      $("whys").innerHTML = CHIP.map(function (b) { return "<button type=\"button\" data-v=\"" + b[0] + "\" aria-pressed=\"" + (b[0] === ST.why) + "\">" + b[1] + "</button>"; }).join("");
+      shown = load.day.filter(function (q) { return q.t0 >= at - half() && wanted(q); }).sort(function (a, b) { var o = [1, 2, 3, 0]; return o[a.v] - o[b.v] || a.sev - b.sev; });
+      tiles(); key(); list(); draw();
+      if (globe() || D.area) show(ROOT + (globe() ? "expected" : layer()) + "/" + h + ".png?v=" + IDX.made.replace(/\D/g, ""), D, mine);
+    });
+  }
+  function tiles() {
+    var all = once(load.day.filter(function (q) { return ST.h < 0 || q.k === ST.h; })), n = [0, 1, 2, 3].map(function (v) { return all.filter(function (q) { return q.v === v; }).length; }), bad = n[0] + n[1] + n[2];
+    var calm = all.filter(function (q) { return q.calm; }), beside = calm.filter(function (q) { return q.share <= 0.05; }).length;
+    $("tiles").innerHTML = SAID.map(function (t, v) { return "<div class=\"tile v" + v + "\"><b>" + t[0] + "</b><strong>" + (v < 3 ? pct(n[v], bad) : pct(beside, calm.length)) + "</strong><span>" + (v < 3 ? n[v].toLocaleString("en-US") + " of " + bad.toLocaleString("en-US") + " rough patches: " : beside.toLocaleString("en-US") + " of " + calm.length.toLocaleString("en-US") + " smooth patches: ") + t[1] + "</span></div>"; }).join("");
+    $("lede").textContent = (waves() ? "Mountain waves named by pilots at flight level 200 and above, near and downwind of high ranges, " : "Aircraft reports at flight level 200 and above, ") + (globe() ? "against the IFS forecast" : waves() ? "against the mountain wave forecast" : "against a forecast from the HRRR, RRFS and IFS") + ", made 3 to 14 hours earlier. Totals: the " + load.hours + " hours to " + clock(ms(TIMES[ST.at]) + half()) + " UTC on " + day(ms(TIMES[ST.at]) + half()) + "." + (load.early ? " This map still uses the previous IFS run, made up to 18 hours earlier; it is made again when the newer one is in." : "");
+    var rough = all.filter(function (q) { return q.v >= 0 && q.v < 3; }), why = [["Strong wind shear", ["shear"]], ["Mountain wave, named or possible", ["said", "hills"]], ["Thunderstorm near", ["storm"]], ["No clear cause", [""]]].map(function (w) { return [w[0], rough.filter(function (q) { return w[1].indexOf(q.why) >= 0; })]; });
+    $("causes").innerHTML = rough.length && ST.view !== "wave" ? "<h2>What was behind it</h2><div class=\"cause\">" + why.map(function (w) { return "<span>" + w[0] + "</span><i>" + [0, 1, 2].map(function (v) { var c = w[1].filter(function (q) { return q.v === v; }).length; return c ? "<u style=\"width:" + (100 * c / rough.length).toFixed(1) + "%;background:" + HUE[v] + "\"></u>" : ""; }).join("") + "</i><b>" + pct(w[1].length, rough.length) + "</b>"; }).join("") + "</div>" : "";
+  }
+  function svg(q, s) { var c = document.createElement("canvas"); c.width = c.height = 52; var x = c.getContext("2d"); x.scale(2, 2); sign(x, 13, 13, q, s); return "<img alt=\"\" width=\"26\" height=\"26\" src=\"" + c.toDataURL() + "\">"; }
+  function key() {
+    if (low()) {
+      var cat = ST.view === "cat", ice = ST.view === "ice", tones = cat ? KIND.slice(0, 3) : one().tones, names = cat ? ["Marginal", "IFR", "Low IFR"] : tones.map(function (t, k) { return t[0] + (k < tones.length - 1 ? "" : "+") + (ice ? "" : " kt"); });
+      put("key", "<div class=\"bar\">" + (cat ? "Flight category: the worse of ceiling and visibility" : ice ? (ST.water ? "Supercooled liquid water, most of any level, g/m³" : "Icing potential, largest " + (ST.band ? "in the band" : "of any level") + ", 0 to 1") : "Largest wind change, 10 m to 2,000 ft above ground") + "<div>" + tones.map(function (t) { return "<i style=\"background:rgb(" + t.slice(1).join() + ")\"></i>"; }).join("") + "</div><div>" + names.map(function (t) { return "<span>" + t + "</span>"; }).join("") + "</div>" + (cat ? "No shade: VFR. IFR: ceiling under 1,000 ft or visibility under 3 miles" : ice ? (ST.water ? "Cloud water and rain colder than 0 °C" : "Lines: much supercooled water, moderate icing more likely") : "Vector difference, in knots") + "</div>"); return;
+    }
+    if (tops()) { put("key", "<div class=\"bar\">Storm tops: the highest radar echo<div>" + HIGH.map(function (t) { return "<i style=\"background:rgb(" + t.slice(1).join() + ")\"></i>"; }).join("") + "</div><div>" + HIGH.map(function (t, k) { return "<span>FL" + t[0] + (k < HIGH.length - 1 ? "" : "+") + "</span>"; }).join("") + "</div>Number: the highest top of a storm area</div>"); return; }
+    put("key", "<div class=\"bar\">" + (waves() ? "Mountain wave potential" : "Turbulence potential") + (ST.h < 0 ? " (worst of all heights)" : "") + "<div>" + TONE.map(function (t) { return "<i style=\"background:rgb(" + t.slice(1).join() + ")\"></i>"; }).join("") + "</div><div>" + TONE.map(function (t) { return "<span>Top " + Math.round(100 * t[0]) + "%</span>"; }).join("") + "</div>Top 1% = rougher than 99% of winter air" + (globe() ? "" : " over the US") + "</div>" + (waves() ? "<i class=\"lift\"></i><span>Waves possible</span><i class=\"lift weak\"></i><span>Waves weak or absent</span>" : "") + (ahead() ? (ST.view === "north" ? "<i class=\"risk\"></i><span>Elevated severe risk: top 1%</span>" : "") + (storms() && ST.storms ? "<i class=\"storm\"></i><span>Storm turbulence area" + (globe() ? "" : ", FL: its highest top") + "</span>" + (globe() ? "<i class=\"storm large\"></i><span>The same, CAPE over 1,000 J/kg</span>" : "") : "") : [0, 1, 2].map(function (v) { return svg({ v: v, kind: "p" }, 8) + "<span>" + ["Expected: top 5% within 75 km", "Partly expected: top 20% within 75 km", "A surprise: below the top 20%"][v] + "</span>"; }).join("") + svg({ v: 2, kind: "p", sev: true }, 8) + "<span>Filled: severe</span>" + svg({ v: 3, kind: "p" }, 7) + "<span>None or light in top 5% air</span>" + (load.day.some(function (q) { return q.kind === "e"; }) ? svg({ v: 0, kind: "e" }, 8) + "<span>Disc: measured by an airliner</span>" : "")));
+  }
+  function list() {
+    var top = load.day.filter(function (q) { return q.v === 2 && wanted(q); }).sort(function (a, b) { return b.sev - a.sev || b.share - a.share; }), n = ST.all ? Math.min(top.length, 200) : 10;
+    list.rows = top; $("listh").textContent = top.length ? "The surprises, severe first" : "No surprises in these hours";
+    $("list").innerHTML = top.length ? "<thead><tr><th>Report</th><th>Height</th><th>Time (UTC)</th><th class=\"g\">Place</th><th>Forecast within 75 km</th><th class=\"g\">Likely cause</th></tr></thead><tbody>" + top.slice(0, n).map(function (q, i) {
+      return "<tr class=\"v" + (q.sev ? 2 : 1) + "\"><td><button type=\"button\" data-i=\"" + i + "\">" + title(q) + "</button>" + "<span class=\"ac\">" + esc(plane(q)) + "</span></td><td class=\"n\">" + level(q) + "</td><td class=\"n\">" + day(q.t0) + ", " + clock(q.t0) + "</td><td class=\"n g\">" + Math.abs(q.y).toFixed(1) + "\u00b0N, " + Math.abs(q.lon).toFixed(1) + "\u00b0" + (q.lon < 0 ? "W" : "E") + "</td><td>" + sky(q.share) + "</td><td class=\"g\">" + WHY[q.why] + "</td></tr>";
+    }).join("") + "</tbody>" : "";
+    $("all").hidden = top.length <= 10; $("all").textContent = ST.all ? "Show the first 10" : "Show " + (top.length > 200 ? "the first 200 of " : "all ") + top.length;
+  }
+  function nearest(t) { // the place on the slider of the map nearest a time
+    return TIMES.reduce(function (b, h, i) { return Math.abs(ms(h) - t) < Math.abs(ms(TIMES[b]) - t) ? i : b; }, 0);
+  }
+  function times(t) { // the hours of the view's maps, and the one nearest a time
+    if (ahead()) { TIMES = cast().hours.map(function (x) { return x[0]; }).filter(function (h) { return ms(h) > Date.now() - 18e5 && (!globe() || ms(h) % STEP === 0) && (!low() || lows().indexOf(h) >= 0); }); $("end").max = TIMES.length - 1; ST.at = nearest(t); return; }
+    var first = ms(HOURS[0]) - STEP / 2, end = ms(HOURS[HOURS.length - 1]) + STEP / 2;
+    TIMES = globe() ? HOURS : IDX.layers[layer()].filter(function (h) { return ms(h) > first && ms(h) < end; });
+    $("end").max = TIMES.length - 1; ST.at = nearest(t);
+  }
+  function current() { // the newest hour of the reports whose time is up
+    times(Date.parse(IDX.made)); while (!ahead() && ST.at && ms(TIMES[ST.at]) + half() > Date.parse(IDX.made)) ST.at -= 1;
+  }
+  function link() {
+    var q = (ahead() ? [] : ["tab=check"]).concat(ST.view === "north" ? [] : ["view=" + ST.view], ST.globe ? ["globe=1"] : []).join("&"); history.replaceState(null, "", location.pathname + (q ? "?" + q : ""));
+  }
+  function press(id, v) { [].forEach.call($(id).children, function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === v)); }); }
+  function look() { // the buttons, and what belongs to the reports alone
+    press("tabs", ST.tab);
+    $("tiles").hidden = $("after").hidden = ahead(); $("main").classList.toggle("ahead", ahead());
+    press("areas", globe() ? "world" : "north"); press("kinds", ST.view); $("kinds").parentNode.hidden = globe(); $("areas").parentNode.hidden = !has(); $("zfit").textContent = globe() ? "World" : "N. America"; $("whys").parentNode.hidden = ahead() || ST.view === "wave"; $("storms").parentNode.hidden = !storms(); $("ices").hidden = ST.view !== "ice"; $("extra").hidden = !storms() && ST.view !== "ice"; $("heights").parentNode.hidden = !!one() && (ST.view !== "ice" || ST.water); [].forEach.call($("kinds").children, function (b) { if (ONE[b.dataset.v]) b.hidden = !ahead() || ONE[b.dataset.v].list && !lows(b.dataset.v).length; }); $("zglobe").textContent = ST.globe ? "Flat map" : "Globe"; $("zglobe").setAttribute("aria-pressed", String(ST.globe));
+  }
+  $("tabs").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b || b.dataset.v === ST.tab) return;
+    ST.tab = b.dataset.v; if (!has()) ST.view = "world"; else if (one() && (!ahead() || low() && !lows().length)) ST.view = "north";
+    pick(null); look(); link(); current(); load();
+  });
+  function go(e) {
+    var b = e.target.closest("button"); if (!b || b.getAttribute("aria-pressed") === "true") return;
+    var was = globe(), t = ms(TIMES[ST.at]); ST.view = b.dataset.v; times(t); if (waves()) ST.why = "";
+    link(); look(); if (was !== globe()) $("zfit").click(); load();
+  }
+  $("areas").addEventListener("click", go); $("kinds").addEventListener("click", go);
+  $("heights").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) { if (ST.view === "ice") ST.band = +b.dataset.v; else ST.h = +b.dataset.v; load(); } });
+  $("ices").onclick = function (e) { var b = e.target.closest("button"); if (!b) return; ST.water = b.dataset.v === "water"; press("ices", b.dataset.v); load(); };
+  $("storms").onclick = function () { ST.storms = !ST.storms; this.setAttribute("aria-pressed", String(ST.storms)); load(); };
+  $("whys").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) { ST.why = b.dataset.v; load(); } });
+  $("end").addEventListener("input", function () { ST.at = +$("end").value; load(); });
+  $("all").onclick = function () { ST.all = !ST.all; list(); };
+  $("list").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    var q = list.rows[+b.dataset.i], i = nearest(q.t0); if (i !== ST.at) { ST.at = i; load.keep = q; load(); }
+    pick(q); stop(); V = { x: q.X, y: q.Y, z: Math.max(V.z, 5) }; Q = { lon: q.lon, lat: q.y, z: Math.max(Q.z, 3) }; box.scrollIntoView({ block: "nearest", behavior: "smooth" }); draw();
+  });
+  Promise.all(["hours", "ahead", "north"].map(function (n) { return fetch(ROOT + n + ".json", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function (e) { if (n === "hours") throw e; return null; }); })).then(function (m) {
+    var due = function (f) { return f && f.hours.some(function (x) { return ms(x[0]) > Date.now(); }) ? f : null; };
+    IDX = m[0]; AHEAD = due(m[1]); NORTH = due(m[2]); HOURS = IDX.layers.expected;
+    if (!AHEAD) { ST.tab = "check"; $("tabs").hidden = true; }   // no forecast to show
+    if (!has()) ST.view = "world"; else if (one() && (!ahead() || low() && !lows().length)) ST.view = "north";
+    fit(); look(); current(); $("zfit").click(); load();
+  }).catch(function () { $("lede").textContent = "The maps could not be loaded. Reload the page to try again."; });
+  fetch("/assets/records/world.json").then(function (r) { return r.json(); }).then(function (w) {
+    GEO = { raw: w, land: paths(w.land, true), lakes: paths(w.lakes, true), borders: paths(w.borders), states: paths(w.states) }; B.z = 0; draw();
+  });
+})();
+</script>
+<!-- sf:start -->
+<footer class="sf">
+  <div class="sf-in">
+    <p class="sf-disclaimer" role="note">This is not an operationally supported site. It is constantly being updated and improved by AI agents, with little human input. Products do not update in real time, may be delayed or break often, have not been checked for accuracy, and should not be relied on.</p>
+    <div class="sf-group">
+      <p class="sf-h" role="heading" aria-level="2">This site</p>
+      <ul>
+        <li><a href="/">Home</a></li>
+        <li><a href="/topics/">Explainers</a></li>
+        <li><a href="/guides/">Methods</a></li>
+        <li><a href="/stats.html">Visitor stats</a></li>
+      </ul>
+      <p class="sf-cite"><b>Using something from this site?</b> Please credit Shawn Corvec, scorvec.com, with a link to the page, and the data sources it names. <a href="/about.html#cite">How to cite</a></p>
+    </div>
+    <div class="sf-group sf-group--me">
+      <p class="sf-h" role="heading" aria-level="2">Shawn Corvec</p>
+      <ul>
+        <li><a href="/about.html">About</a></li>
+        <li><a href="/research.html">Publications</a></li>
+        <li><a href="https://github.com/scorvec" rel="noopener">GitHub</a></li>
+        <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/" rel="noopener">LinkedIn</a></li>
+        <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en" rel="noopener">Google Scholar</a></li>
+      </ul>
+      <p class="sf-contact">Questions or corrections? Contact me at <a href="mailto:shawn@scorvec.com">shawn@scorvec.com</a></p>
+    </div>
+  </div>
+</footer>
+<!-- sf:end -->
+</body>
+</html>

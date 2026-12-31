@@ -1,0 +1,76 @@
+{
+ "2026": {
+  "dates": [
+   "20260701T12",
+   "20260809T12",
+   21
+  ],
+  "del4 component terrain": [
+   0.0653,
+   0.0394,
+   0.0872
+  ],
+  "del4 component flat": [
+   -1.86e-05,
+   -0.000123,
+   8.84e-05
+  ],
+  "del2 component terrain": [
+   0.491,
+   0.38,
+   0.599
+  ],
+  "del2 component flat": [
+   0.0474,
+   0.0324,
+   0.065
+  ],
+  "del4 vorticity terrain": [
+   0.0651,
+   0.0392,
+   0.087
+  ],
+  "del4 vorticity flat": [
+   -6.6e-07,
+   -7.75e-07,
+   -4.93e-07
+  ],
+  "del2 vorticity terrain": [
+   0.297,
+   0.186,
+   0.415
+  ],
+  "del2 vorticity flat": [
+   -0.148,
+   -0.156,
+   -0.137
+  ]
+ },
+ "2020": {
+  "dates": [
+   "20200102T12",
+   "20201227T12",
+   37
+  ],
+  "del4 component terrain": [
+   0.115,
+   0.0406,
+   0.206
+  ],
+  "del4 component flat": [
+   -1.97e-06,
+   -2.05e-05,
+   2.09e-05
+  ],
+  "del2 component terrain": [
+   0.705,
+   0.304,
+   1.06
+  ],
+  "del2 component flat": [
+   0.0326,
+   -0.0134,
+   0.0711
+  ]
+ }
+}

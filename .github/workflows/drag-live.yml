@@ -1,0 +1,179 @@
+name: Drag, IFS and GDPS
+
+# The angular-momentum page's drag view (aam.html#drag): the mountain torque and the gravity waves that the IFS control
+# (0.1 degrees) and the GDPS (0.15 degrees) resolve, and the IFS's friction, day by day to day 10
+# (scripts/aambudget/drag_live.py, drawn by drag_figs.py). IFS from the Google Cloud mirror (~0.4 GB a run), the GDPS
+# from ECCC's HPFX server (~0.5 GB). It follows the page's own job, which ends after both runs have landed; the crons are its
+# backstop. Frames to the frames store, the charts and the numbers to main. "check" tests the GDPS's fitted terrain
+# from run to run and makes nothing else; "trial" leaves the figures in an artifact.
+on:
+  workflow_run:
+    workflows: ["AAM and torque budget (IFS-ENS)"]
+    types: [completed]
+  schedule:
+    - cron: '20 11 * * *'
+    - cron: '20 23 * * *'
+  workflow_dispatch:
+    inputs:
+      cycle:
+        description: 'Run YYYYMMDDHH, 00 or 12 UTC (blank = the newest both servers have)'
+        default: ''
+      trial:
+        description: 'Figures and fields to an artifact, nothing published'
+        type: boolean
+        default: false
+      check:
+        description: 'Start dates (YYYYMMDD ...) whose fitted terrain is compared, and nothing else'
+        default: ''
+      leftover:
+        description: 'Start dates (YYYYMMDD ...) whose global budgets are weighed (to an artifact), and nothing else'
+        default: ''
+      tofd:
+        description: 'Start dates (YYYYMMDD ...) whose turbulent orographic form drag is set beside ERA5''s, and nothing else'
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: drag-live${{ (inputs.check != '' || inputs.leftover != '' || inputs.tofd != '' || inputs.trial) && '-test' || '' }}
+  cancel-in-progress: false
+
+env:
+  # Frames store (Bunny Storage, S3 API; scripts/lib/frames_store.py); without the secrets, the `frames` branch.
+  FRAMES_S3_BUCKET: ${{ secrets.FRAMES_S3_BUCKET }}
+  FRAMES_S3_ENDPOINT: ${{ secrets.FRAMES_S3_ENDPOINT }}
+  FRAMES_S3_REGION: ${{ secrets.FRAMES_S3_REGION }}
+  FRAMES_S3_ACCESS_KEY_ID: ${{ secrets.FRAMES_S3_ACCESS_KEY_ID }}
+  FRAMES_S3_SECRET_ACCESS_KEY: ${{ secrets.FRAMES_S3_SECRET_ACCESS_KEY }}
+  FRAMES_BRANCH: ${{ vars.FRAMES_BRANCH }}
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+  ECMWF_SOURCES: google
+  ECMWF_MULTISOURCE: "0"
+  ERA5_STORE: /tmp/era5_store   # scratch on the runner, for the modules that name them (scripts/lib/localdirs.py)
+  MJO_CACHE: /tmp/mjo_cache
+  PYTHONUNBUFFERED: '1'
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main   # a workflow_run event checks out the default branch as it is now; the others say so too
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Dependencies
+        run: pip install --quiet -r scripts/mjo/requirements-mjo.txt
+      - name: Does one run's fitted terrain serve another?
+        if: inputs.check != ''
+        working-directory: scripts/aambudget
+        env:
+          DATES: ${{ inputs.check }}
+        run: |
+          read -ra dates <<< "$DATES"
+          python drag_live.py check --dates "${dates[@]}"
+      - name: What each model's budget leaves over
+        if: inputs.leftover != ''
+        working-directory: scripts/aambudget
+        env:
+          DATES: ${{ inputs.leftover }}
+        run: |
+          read -ra dates <<< "$DATES"
+          n=${#dates[@]}; jobs=()
+          for k in 0 1 2; do
+            part=("${dates[@]:k*n/3:(k+1)*n/3-k*n/3}")
+            [ ${#part[@]} -gt 0 ] || continue
+            python drag_live.py leftover --dates "${part[@]}" --out "/tmp/leftover_$k.json" & jobs+=($!)
+          done
+          for j in "${jobs[@]}"; do wait "$j"; done
+      - uses: actions/upload-artifact@v7
+        if: inputs.leftover != '' && !cancelled()
+        with:
+          name: drag-leftover
+          path: /tmp/leftover_*.json
+          retention-days: 30
+      - name: The turbulent orographic form drag, checked
+        if: inputs.tofd != ''
+        working-directory: scripts/aambudget
+        env:
+          DATES: ${{ inputs.tofd }}
+        run: |
+          read -ra dates <<< "$DATES"
+          python tofd.py build --out /tmp/tofd_fields.npz
+          python tofd.py check --fields /tmp/tofd_fields.npz --dates "${dates[@]}"
+      - uses: actions/upload-artifact@v7
+        if: inputs.tofd != '' && !cancelled()
+        with:
+          name: tofd-fields
+          path: /tmp/tofd_fields.npz
+          retention-days: 30
+      - name: The run
+        id: cyc
+        if: inputs.check == '' && inputs.leftover == '' && inputs.tofd == ''
+        working-directory: scripts/aambudget
+        env:
+          CYCLE: ${{ inputs.cycle }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ -n "$CYCLE" ]; then D="${CYCLE:0:8}"; T="${CYCLE:8:2}"; else python drag_live.py cycle > /tmp/cyc; read -r D T < /tmp/cyc; fi
+          [[ "$D" =~ ^[0-9]{8}$ && "$T" =~ ^(00|12)$ ]] || { echo "ERROR: no run (D='$D' T='$T')" >&2; exit 1; }
+          echo "date=$D" >> "$GITHUB_OUTPUT"; echo "time=$T" >> "$GITHUB_OUTPUT"
+          have=$(gh api "repos/$GITHUB_REPOSITORY/contents/assets/sst/data/drag_page.json?ref=main" \
+                   -H "Accept: application/vnd.github.raw+json" 2>/dev/null | python -c "import json, sys; print(json.load(sys.stdin)['init'])" 2>/dev/null || true)
+          if [ "${{ github.event_name }}" != workflow_dispatch ] && [ "$have" = "${D:0:4}-${D:4:2}-${D:6:2}T${T}Z" ]; then
+            echo "the page has the $D ${T}Z run already"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"; echo "building $D ${T}Z (the page has ${have:-none})"
+          fi
+      - name: The drag
+        if: steps.cyc.outputs.build == 'true'
+        working-directory: scripts/aambudget
+        run: python drag_live.py build --date "${{ steps.cyc.outputs.date }}" --time "${{ steps.cyc.outputs.time }}" --out /tmp/drag.npz
+      - name: The figures
+        if: steps.cyc.outputs.build == 'true'
+        working-directory: scripts/aambudget
+        run: |
+          python drag_figs.py --data /tmp/drag.npz --anim-dir ../../assets/sst/anim/drag \
+            --manifest ../../assets/sst/anim/drag_manifest.json --charts ../../assets/sst/charts/drag \
+            --json ../../assets/sst/data/drag_page.json
+      - uses: actions/upload-artifact@v7
+        if: steps.cyc.outputs.build == 'true' && inputs.trial
+        with:
+          name: drag-live-${{ steps.cyc.outputs.date }}${{ steps.cyc.outputs.time }}
+          path: |
+            /tmp/drag.npz
+            assets/sst/anim/drag
+            assets/sst/charts/drag
+            assets/sst/data/drag_page.json
+          retention-days: 14
+      - name: Publish the frames
+        if: steps.cyc.outputs.build == 'true' && !inputs.trial
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: scripts/lib/publish_frames_ci.sh assets/sst/anim/drag
+      - name: Commit & push
+        if: steps.cyc.outputs.build == 'true' && !inputs.trial
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Snapshot the outputs, then commit them on a clean sync of origin/main each attempt (never a rebase).
+          OUT="assets/sst/anim/drag_manifest.json assets/sst/charts/drag assets/sst/data/drag_page.json"
+          SNAP=$(mktemp -d)
+          tar cf "$SNAP/outs.tar" $OUT
+          for i in 1 2 3 4 5; do
+            if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
+            git reset -q --hard origin/main
+            tar xf "$SNAP/outs.tar"
+            git add $OUT
+            if git diff --staged --quiet; then echo "No changes; skipping commit."; exit 0; fi
+            git commit -q -m "data update: ${{ steps.cyc.outputs.date }}_${{ steps.cyc.outputs.time }}z (drag, IFS and GDPS)"
+            if timeout 180 git push origin HEAD:main; then echo "Pushed on attempt $i."; exit 0; fi
+            echo "Push $i rejected; resyncing and retrying…"
+            sleep 5
+          done
+          echo "ERROR: could not push after 5 attempts." >&2
+          exit 1

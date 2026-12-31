@@ -1,0 +1,90 @@
+name: Turbulence avoidance (traffic where the forecast is rough)
+
+# scripts/turbulence/avoidance.py: the aircraft in every box over the US, and the forecast there. Artifacts only; nothing
+# is published.
+on:
+  workflow_dispatch:
+    inputs:
+      severe:
+        description: 'The run of "Pilot reports" that holds the artifact severe'
+        required: true
+      edr:
+        description: 'The run of "Turbulence events" that holds the artifact edr-events'
+        required: true
+      months:
+        description: 'A JSON list of months of traffic, ["202511", "202512"]; [] for none'
+        default: '[]'
+      parts:
+        description: 'A JSON list of the parts of 8 of the forecast to read; [] for none'
+        default: '[]'
+      most:
+        description: 'Forecast hours a part (a trial); empty for all'
+        default: ''
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt
+
+jobs:
+  traffic:
+    if: ${{ inputs.months != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        month: ${{ fromJSON(inputs.months) }}
+    steps: &steps
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/turbulence
+            scripts/geps
+            scripts/lib
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet numpy scipy eccodes netCDF4 pyproj
+      - run: python scripts/turbulence/test_avoidance.py
+      - uses: actions/download-artifact@v7
+        with:
+          name: severe
+          path: severe
+          run-id: ${{ inputs.severe }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v7
+        with:
+          name: edr-events
+          path: edr
+          run-id: ${{ inputs.edr }}
+          github-token: ${{ github.token }}
+      - name: Read
+        env:
+          MONTH: ${{ matrix.month }}
+          PART: ${{ matrix.part }}
+          MOST: ${{ inputs.most }}
+        run: |
+          if [ -n "$MONTH" ]; then
+            python scripts/turbulence/avoidance.py traffic "$MONTH" --out avoidance
+          else
+            python scripts/turbulence/avoidance.py air --part "$PART" 8 ${MOST:+--most "$MOST"} --out avoidance
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: avoidance-${{ matrix.month || matrix.part }}
+          path: avoidance
+          retention-days: 90
+  air:
+    if: ${{ inputs.parts != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        part: ${{ fromJSON(inputs.parts) }}
+    steps: *steps

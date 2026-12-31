@@ -1,0 +1,117 @@
+name: Verification, every cycle's runs
+
+# Every 00, 06, 12 and 18Z run of GFS, IFS, AIFS and the means of GEFS, IFS-ENS and AIFS-ENS (scripts/verify/cycles.py),
+# in release verify-cycles-v1, a file per model and month. The daily run makes the newest month again, and the one before
+# while ERA5 still lacks some of it; a dispatch with a first month fills the months the release lacks.
+on:
+  schedule:
+  - cron: '20 9 * * *'
+  workflow_dispatch:
+    inputs:
+      first:
+        description: "Fill from this month, YYYYMM (202403 is the start)"
+        default: ""
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  PYTHONUNBUFFERED: '1'
+  MVERIFY: "mverify[grib,zarr] @ git+https://github.com/scorvec/nwp_verification@6403ee4b913fbdddd5af0e4519859e52a0da7532"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: verify-cycles
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+      clim: ${{ steps.plan.outputs.clim }}
+    steps:
+      - name: The months to fetch
+        id: plan
+        env:
+          FIRST: ${{ inputs.first }}
+        run: |
+          gh release view verify-cycles-v1 -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create verify-cycles-v1 \
+            -R "$GITHUB_REPOSITORY" --latest=false --title "Verification: every cycle's runs" \
+            --notes "500 hPa height and 2 m temperature of every 00, 06, 12 and 18Z run, 1.5 degrees (scripts/verify/cycles.py)."
+          gh release view verify-cycles-v1 -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' > have.txt
+          python3 - >> "$GITHUB_OUTPUT" <<'P'
+          import datetime as dt, json, os
+          have = set(open("have.txt").read().split())
+          now = dt.datetime.now(dt.UTC).date()
+          month = lambda d: f"{d:%Y%m}"
+          before = now.replace(day=1) - dt.timedelta(1)
+          fresh = {month(now)} | ({month(before)} if now.day <= 12 else set())
+          first = os.environ["FIRST"] or month(before)
+          months, d = [], dt.date(int(first[:4]), int(first[4:]), 1)
+          while d <= now:
+              months.append(month(d))
+              d = (d + dt.timedelta(32)).replace(day=1)
+          jobs = []
+          for what, stem, since in (("GFS", "cyc-gfs", "202403"), ("IFS", "cyc-ifs", "202403"), ("GEFS", "cyc-gefs", "202403"),
+                                    ("AIFS", "cyc-aifs", "202503"), ("IFS-ENS", "cyc-ifsens", "202403"),
+                                    ("AIFS-ENS", "cyc-aifsens", "202507"), ("truth", "era5", "202403")):
+              due = [m for m in months if m >= since and (m in fresh or f"{stem}_{m}.npz" not in have)]
+              run = []
+              for m in due:  # up to three months in a row to a job, one for an ensemble
+                  y, k = divmod(int(m[:4]) * 12 + int(m[4:]) - 2, 12)
+                  if run and run[-1] == f"{y}{k + 1:02d}" and len(run) < (1 if what.endswith("-ENS") else 3):
+                      run.append(m)
+                  else:
+                      if run:
+                          jobs.append({"what": what, "months": f"{run[0]} {run[-1]}"})
+                      run = [m]
+              if run:
+                  jobs.append({"what": what, "months": f"{run[0]} {run[-1]}"})
+          print("jobs=" + json.dumps(jobs))
+          print("clim=" + str("clim_z500_4h.npz" not in have).lower())
+          P
+
+  clim:
+    needs: plan
+    if: needs.plan.outputs.clim == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: pip install --quiet "$MVERIFY" gcsfs
+      - run: python scripts/verify/cycles.py clim --out new
+      - run: gh release upload verify-cycles-v1 new/*.npz --clobber
+
+  fetch:
+    needs: plan
+    if: needs.plan.outputs.jobs != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        job: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: pip install --quiet "$MVERIFY" gcsfs
+      - name: Fetch
+        run: |
+          if [ "${{ matrix.job.what }}" = truth ]; then python scripts/verify/cycles.py truth --months ${{ matrix.job.months }} --out new
+          else python scripts/verify/cycles.py fetch --model ${{ matrix.job.what }} --months ${{ matrix.job.months }} --out new; fi
+      - name: Keep
+        run: |
+          ls -la new
+          for i in 1 2 3; do gh release upload verify-cycles-v1 new/*.npz --clobber && exit 0; sleep 60; done
+          exit 1

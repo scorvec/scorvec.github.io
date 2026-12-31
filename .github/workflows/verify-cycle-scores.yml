@@ -1,0 +1,55 @@
+name: Run cycles compared
+
+# Each model's 00, 06, 12 and 18Z runs scored against each other, and what one run's change says of the next one's
+# (scripts/verify/cycle_scores.py), for verification.html, from the archive of verify-cycles.yml. Weekly.
+on:
+  schedule:
+    - cron: '40 14 * * 1'
+  push:
+    branches: [main]
+    paths: [scripts/verify/cycle_scores.py]
+  workflow_dispatch:
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt
+
+permissions:
+  contents: write
+
+concurrency:
+  group: verify-cycle-scores
+  cancel-in-progress: false
+
+jobs:
+  figures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts
+            assets/verification
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: pip install --quiet numpy pandas scipy matplotlib==3.10.9 cartopy==0.25.0
+      - name: Figures
+        run: |
+          rm -f assets/verification/cycles*
+          python scripts/verify/cycle_scores.py --out assets/verification
+      - name: Commit & push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4 5; do
+            timeout 120 git fetch --filter=blob:none origin main || { sleep 5; continue; }
+            git reset -q FETCH_HEAD
+            git add -A 'assets/verification/cycles*'
+            if git diff --staged --quiet; then echo "no changes"; exit 0; fi
+            git commit -q -m "data update: run cycles compared $(date -u +%Y-%m-%d)"
+            if timeout 180 git push origin HEAD:main; then echo "pushed (attempt $i)"; exit 0; fi
+            git reset -q --soft HEAD^   # undo the commit; refetch and rebuild it
+            sleep 5
+          done
+          echo "push failed after retries"; exit 1

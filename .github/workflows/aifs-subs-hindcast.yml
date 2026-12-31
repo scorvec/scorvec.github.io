@@ -1,0 +1,220 @@
+name: AIFS-SUBS hindcast
+# Dispatch-only: AIFS-SUBS v0.1 run from past ERA5 states, for the model's own normals by lead time
+# (scripts/aifssubs/hindcast.py says which starts). One job a start: both members run on the runner's CPU, reduced and
+# packed into release aifs-subs-hindcast-v1. A start the release already holds is skipped, so a run that stopped short
+# is finished by dispatching it again. With days=true each start's members are kept day by day instead (hindcast.py
+# daily, release aifs-subs-hindcast-daily-v1): the first member is run again and checked against the held one, and the
+# second follows from the held mean; both are run where it did not repeat. With zonal=true one member of each start is
+# run for its zonal-mean meridional wind alone (hindcast.py zonal, release aifs-subs-hindcast-zonal-v1), which the
+# packed files do not hold: the Hadley cells' drift by lead time. With dates the starts are those days, with members
+# members each, in release aifs-subs-hindcast-events-v1; swap=true runs their twins.
+on:
+  workflow_dispatch:
+    inputs:
+      starts:
+        description: "start dates, MMDD,MMDD (empty: all ten)"
+        default: ""
+      years:
+        description: "years, YYYY,YYYY (empty: all twenty)"
+        default: ""
+      days:
+        description: "true: single members' daily fields of the starts already held"
+        default: "false"
+      zonal:
+        description: "true: one member's zonal-mean meridional wind of each start"
+        default: "false"
+      dates:
+        description: "chosen days instead, YYYY-MM-DD,YYYY-MM-DD (release aifs-subs-hindcast-events-v1)"
+        default: ""
+      swap:
+        description: "true: those days' twins with the polar stratosphere of undisturbed winters (release aifs-subs-hindcast-swap-v1)"
+        default: "false"
+      members:
+        description: "members a start"
+        default: "2"
+      parallel:
+        description: "jobs at once"
+        default: "8"
+
+permissions:
+  contents: write          # the release assets
+
+concurrency:
+  group: aifs-subs-hindcast${{ inputs.swap == 'true' && '-swap' || inputs.dates && '-events' || '' }}
+  cancel-in-progress: false
+
+env:
+  HELD: aifs-subs-hindcast-v1
+  RELEASE: ${{ inputs.zonal == 'true' && 'aifs-subs-hindcast-zonal-v1' || inputs.days == 'true' && 'aifs-subs-hindcast-daily-v1' || inputs.swap == 'true' && 'aifs-subs-hindcast-swap-v1' || inputs.dates && 'aifs-subs-hindcast-events-v1' || 'aifs-subs-hindcast-v1' }}
+  PREFIX: ${{ inputs.zonal == 'true' && 'hcv' || inputs.days == 'true' && 'hcd' || 'hc' }}
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      starts: ${{ steps.plan.outputs.starts }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/aifssubs
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet numpy pandas huggingface_hub
+      - name: Starts still to run
+        id: plan
+        env:
+          STARTS: ${{ inputs.starts }}
+          YEARS: ${{ inputs.years }}
+          DATES: ${{ inputs.dates }}
+          SWAP: ${{ inputs.swap == 'true' && '--swap' || '' }}
+        run: |
+          gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || gh release create "$RELEASE" --repo "$GITHUB_REPOSITORY" --latest=false \
+            --title "AIFS-SUBS hindcast: $RELEASE" --notes "scripts/aifssubs/hindcast.py says what a file holds."
+          gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' > held.txt
+          python scripts/aifssubs/hindcast.py plan --held held.txt --prefix "$PREFIX" --starts "$STARTS" --years "$YEARS" --dates "$DATES" $SWAP > plan.json
+          echo "starts=$(cat plan.json)" >> "$GITHUB_OUTPUT"
+          echo "$(wc -l < held.txt) starts held, $(jq length plan.json) to run" >> "$GITHUB_STEP_SUMMARY"
+      - name: Checkpoint (Hugging Face, ecmwf/aifs-subs-0.1, CC BY 4.0), fetched once for every job
+        run: |
+          python -c "from huggingface_hub import hf_hub_download as g; g('ecmwf/aifs-subs-0.1', 'aifs-subs-crps-0.1.ckpt', local_dir='model')"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: checkpoint
+          path: model/aifs-subs-crps-0.1.ckpt
+          retention-days: 10
+          compression-level: 0
+  start:
+    needs: plan
+    if: needs.plan.outputs.starts != '[]'
+    name: ${{ matrix.start.id }}
+    runs-on: ubuntu-24.04-arm      # every one has fast bfloat16; the x86 runners are a mix
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(inputs.parallel) }}
+      matrix:
+        start: ${{ fromJSON(needs.plan.outputs.starts) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aifssubs
+            scripts/gefs
+            scripts/lib
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          pip install --quiet torch==2.9.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet anemoi-inference==0.11.0 anemoi-models==0.9.6 anemoi-transform==0.4.1 anemoi-utils==0.5.6 \
+            earthkit-data==0.20.0 earthkit-regrid==0.5.1 eccodes==2.47.0 torch-geometric==2.6.1 numcodecs==0.15.1 scipy pandas
+      - uses: actions/download-artifact@v7
+        with:
+          name: checkpoint
+          path: /tmp/aifssubs/model
+      - name: Run the members from ERA5
+        if: inputs.days != 'true' && inputs.zonal != 'true'
+        env:
+          DATE: ${{ matrix.start.date }}
+          YEAR: ${{ matrix.start.year }}
+          MEMBERS: ${{ inputs.members }}
+          STRATOSPHERE: ${{ matrix.start.stratosphere }}
+        run: |
+          python -W ignore scripts/aifssubs/run.py "${DATE}T00" --analysis era5 --checkpoint /tmp/aifssubs/model/aifs-subs-crps-0.1.ckpt \
+            --work /tmp/aifssubs/work --save /tmp/aifssubs/out --members "$MEMBERS" --seed "${YEAR}00" --stratosphere "$STRATOSPHERE"
+      - name: Reduce, pack and keep
+        if: inputs.days != 'true' && inputs.zonal != 'true'
+        env:
+          DATE: ${{ matrix.start.date }}
+          ID: ${{ matrix.start.id }}
+          MEMBERS: ${{ inputs.members }}
+        run: |
+          python -W ignore scripts/aifssubs/reduce.py "$DATE" --runs /tmp/aifssubs/out --out /tmp/aifssubs/part_000.npz
+          python scripts/aifssubs/hindcast.py pack /tmp/aifssubs/part_000.npz --members "$MEMBERS" --out "/tmp/aifssubs/hc_$ID.npz"
+          for i in 1 2 3; do
+            gh release upload "$RELEASE" "/tmp/aifssubs/hc_$ID.npz" --clobber --repo "$GITHUB_REPOSITORY" && exit 0
+            sleep $((60 * i))
+          done
+          echo "::error::$ID was run but not kept"; exit 1
+      - name: Run the first member again and keep both day by day
+        if: inputs.days == 'true'
+        env:
+          DATE: ${{ matrix.start.date }}
+          YEAR: ${{ matrix.start.year }}
+          ID: ${{ matrix.start.id }}
+        run: |
+          cd /tmp/aifssubs; S="$GITHUB_WORKSPACE/scripts/aifssubs"
+          gh release download "$HELD" --repo "$GITHUB_REPOSITORY" -p "hc_$ID.npz"
+          member() {
+            python -W ignore "$S/run.py" "${DATE}T00" --analysis era5 --checkpoint model/aifs-subs-crps-0.1.ckpt \
+              --work work --save "out$1" --first "$1" --members 1 --seed "${YEAR}00"
+            python -W ignore "$S/reduce.py" "$DATE" --runs "out$1" --out "part_$1.npz"
+          }
+          member 0
+          got=0; python "$S/hindcast.py" daily part_0.npz --held "hc_$ID.npz" --out "hcd_$ID.npz" || got=$?
+          if [ "$got" = 3 ]; then
+            echo "::warning::$ID: the first member did not repeat; running the second"
+            member 1
+            python "$S/hindcast.py" daily part_0.npz part_1.npz --held "hc_$ID.npz" --out "hcd_$ID.npz"
+          elif [ "$got" != 0 ]; then exit "$got"; fi
+          for i in 1 2 3; do
+            gh release upload "$RELEASE" "hcd_$ID.npz" --clobber --repo "$GITHUB_REPOSITORY" && exit 0
+            sleep $((60 * i))
+          done
+          echo "::error::$ID was run but not kept"; exit 1
+      - name: Run one member and keep its zonal-mean meridional wind
+        if: inputs.zonal == 'true'
+        env:
+          DATE: ${{ matrix.start.date }}
+          YEAR: ${{ matrix.start.year }}
+          ID: ${{ matrix.start.id }}
+        run: |
+          cd /tmp/aifssubs; S="$GITHUB_WORKSPACE/scripts/aifssubs"
+          python -W ignore "$S/run.py" "${DATE}T00" --analysis era5 --checkpoint model/aifs-subs-crps-0.1.ckpt \
+            --work work --save out --members 1 --seed "${YEAR}00"
+          python -W ignore "$S/reduce.py" "$DATE" --runs out --out part_000.npz
+          python "$S/hindcast.py" zonal part_000.npz --out "hcv_$ID.npz"
+          for i in 1 2 3; do
+            gh release upload "$RELEASE" "hcv_$ID.npz" --clobber --repo "$GITHUB_REPOSITORY" && exit 0
+            sleep $((60 * i))
+          done
+          echo "::error::$ID was run but not kept"; exit 1
+  normals:
+    needs: [plan, start]
+    if: ${{ !cancelled() && inputs.days != 'true' && inputs.zonal != 'true' && !inputs.dates && needs.plan.result == 'success' }}      # a start date with all its years held gets its normals
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aifssubs
+            scripts/gefs
+            scripts/lib
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet numpy pandas scipy
+      - name: Normals of each start date that is complete and has none yet
+        env:
+          STARTS: ${{ inputs.starts || '1222,1229,0105,0112,0119,0126,0202,0209,0216,0223' }}
+        run: |
+          mkdir -p /tmp/hc/ref; cd /tmp/hc
+          gh release download aifs-subs-ref-v1 --repo "$GITHUB_REPOSITORY" -p era5_00z_1991-2020.npz -D ref
+          gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' > held.txt
+          gh release view aifs-subs-ref-v1 --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' > made.txt
+          fail=0
+          for md in ${STARTS//,/ }; do
+            grep -q "aifssubs_hcnormal_$md.npz" made.txt && continue
+            n=$(grep -c "^hc_${md}_" held.txt || true)
+            if [ "$n" -lt 20 ]; then echo "::notice::$md: $n of 20 years held, no normals yet"; continue; fi
+            gh release download "$RELEASE" --repo "$GITHUB_REPOSITORY" -p "hc_${md}_*.npz" -D held
+            python "$GITHUB_WORKSPACE/scripts/aifssubs/hindcast.py" normals "$md" --held held --ref ref/era5_00z_1991-2020.npz \
+              --out "aifssubs_hcnormal_$md.npz" \
+              && gh release upload aifs-subs-ref-v1 "aifssubs_hcnormal_$md.npz" --clobber --repo "$GITHUB_REPOSITORY" || fail=1
+            rm -rf held
+          done
+          exit $fail

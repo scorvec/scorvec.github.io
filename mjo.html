@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MJO Forecast and Current Phase — RMM Diagram, ECMWF, GEFS, GEPS · Shawn Corvec</title>
+<meta name="description" content="MJO (RMM) forecasts from the AIFS-ENS, IFS-ENS, GEFS, GEPS and AIFS-SUBS ensembles on one phase diagram, standard or ENSO-removed, after Wheeler &amp; Hendon (2004).">
+<meta name="robots" content="index, follow">
+<meta property="og:title" content="MJO Forecast — five global ensembles">
+<meta property="og:description" content="Real-time MJO (RMM) phase-space forecasts from the AIFS-ENS, IFS-ENS, GEFS, GEPS and AIFS-SUBS ensembles.">
+<meta property="og:type" content="website">
+<link rel="canonical" href="https://scorvec.com/mjo.html">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta property="og:url" content="https://scorvec.com/mjo.html">
+<meta property="og:image" content="https://scorvec.com/hero-supercell-1280.webp">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "WebPage",
+ "name": "MJO forecasts from the global ensembles",
+ "url": "https://scorvec.com/mjo.html",
+ "description": "Real-time Multivariate MJO (RMM) forecasts from the ECMWF AIFS-ENS and IFS-ENS, NOAA GEFS, ECCC GEPS and AIFS-SUBS ensembles on one phase diagram, after Wheeler & Hendon (2004).",
+ "isPartOf": {
+  "@type": "WebSite",
+  "name": "Shawn Corvec",
+  "url": "https://scorvec.com/"
+ },
+ "author": {
+  "@id": "https://scorvec.com/#person"
+ }
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css?v=69c04d87d3">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--ink); font-family: var(--sans);
+         font-weight: 300; line-height: 1.6; }
+  nav { display: flex; align-items: center; justify-content: space-between;
+        padding: 1.5rem 2rem; border-bottom: 1px solid var(--rule);
+        max-width: 1500px; margin: 0 auto; }
+  .nav-name { font-family: var(--serif); font-size: 1.1rem; color: var(--ink);
+              text-decoration: none; font-weight: 500; }
+  .nav-links { display: flex; gap: 1.8rem; list-style: none; }
+  .nav-links a { color: var(--muted); text-decoration: none; font-size: 0.875rem;
+                 letter-spacing: 0.02em; }
+  .nav-links a:hover, .nav-links a.active { color: var(--ink); }
+  main { max-width: min(94vw, 2000px); margin: 0 auto; padding: 2.5rem 2rem 4rem; }
+  h1 { font-family: var(--serif); font-weight: 600; font-size: var(--t-h1);
+       margin-bottom: 0.4rem; }
+  .lede { color: var(--muted); max-width: 70ch; margin-bottom: 2rem; }
+  .hero { text-align: center; margin: 0 auto 2.5rem; }
+  .hero img { width: 100%; max-width: min(72vh, 920px); height: auto;
+              border: 1px solid var(--rule); border-radius: 6px; }
+  .hero figcaption { color: var(--muted); font-size: 0.9rem; margin-top: 0.6rem; }
+  h2 { font-family: var(--serif); font-weight: 500; font-size: 1.2rem;
+       margin: 2rem 0 1rem; padding-bottom: 0.4rem; border-bottom: 1px solid var(--rule); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+          gap: 1rem; }
+  .thumb { text-decoration: none; color: var(--muted); font-size: 0.875rem;
+           text-align: center; }
+  .thumb img { width: 100%; height: auto; border: 1px solid var(--rule);
+               border-radius: 4px; transition: border-color .15s; }
+  .thumb:hover img { border-color: var(--accent); }
+  .thumb span { display: block; margin-top: 0.35rem; }
+  /* Plot is 1259×1140 + a ~70px control row; the animator caps it at 88% of the
+     window height, so the width that fits is (88vh - 70px) × 1259/1140. */
+  .anim-embed { width: 100%; max-width: min(100%, calc((88vh - 70px) * 1259 / 1140));
+               margin: 0 auto; display: block;
+               border: 1px solid var(--rule); border-radius: 6px; background: #0f0f0d;
+               aspect-ratio: 1259 / 1210; max-height: 92vh; }
+  @media (max-width: 768px) { .anim-embed { aspect-ratio: 1259 / 1330; } }
+  .meta { color: var(--muted); font-size: 0.875rem; margin-top: 2.5rem;
+          border-top: 1px solid var(--rule); padding-top: 1rem; }
+  .empty { color: var(--muted); padding: 3rem 0; text-align: center; }
+  .mi-ctl { display: flex; flex-wrap: wrap; gap: 0.6rem 1.2rem; margin: 0.4rem 0 1rem; font-size: 0.9rem; }
+  .mi-ctl label { display: flex; flex-direction: column; gap: 0.2rem; color: var(--muted); max-width: 100%; }
+  .mi-ctl select { font: inherit; color: var(--ink); padding: 0.3rem 0.4rem; border: 1px solid var(--rule);
+                   border-radius: 4px; background: #fff; max-width: 100%; }
+  .mi-embed { aspect-ratio: 1056 / 900; max-width: 100%; }   /* not the RMM wheel's height-derived cap */
+  .mi-embed + .mi-embed { margin-top: 0.8rem; }
+  .mi-embed[hidden] { display: none; }
+  .mi-ctl select:disabled { color: var(--muted); background: transparent; }
+  .chart-sources { color: var(--muted); font-size: 0.875rem; }
+  a { color: var(--accent); }
+  .page-header { margin-bottom: 1rem; }
+  .stage section h2 { margin-top: 0.2rem; }
+
+  .mp { display: grid; grid-template-columns: minmax(0, 1fr) 15.5rem; gap: 0.7rem 1.6rem; grid-template-rows: auto 1fr auto; }
+  .mp-plot { position: relative; grid-column: 1; }
+  .mp canvas { display: block; margin: 0 auto; touch-action: pan-y; }
+  .mp-side { grid-column: 2; grid-row: 1 / 4; display: grid; gap: 0.85rem; align-content: start; font-size: 0.92rem; color: var(--muted); }
+  .mp-models { display: grid; gap: 0.4rem; }
+  .mp-tog { display: flex; align-items: center; gap: 0.55rem; padding: 0.4rem 0.65rem; text-align: left; font: 600 0.95rem/1.25 var(--sans);
+            color: var(--muted); background: #fff; border: 1px solid var(--edge); border-radius: 6px; cursor: pointer; }
+  .mp-tog i { flex: none; width: 0.95rem; height: 0.95rem; border-radius: 3px; border: 2px solid var(--c); }
+  .mp-tog.on { color: var(--ink); }
+  .mp-tog.on i { background: var(--c); }
+  .mp-tog span { flex: 1; display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 0.5rem; }
+  .mp-tog small { font-weight: 400; font-size: 0.875rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .mp-opt b { display: block; margin-bottom: 0.25rem; font-weight: 400; }
+  .mp-opt .mm-seg { display: flex; flex-wrap: nowrap; }
+  .mp-opt .mm-seg button { flex: 1 1 auto; padding-inline: 0.5rem; }
+  .mp[data-view="dates"] .mp-wheel { display: none; }
+  .mp-run { grid-column: 1; display: flex; align-items: center; gap: 0.5rem; }
+  .mp-run button { flex: none; font: 600 0.92rem var(--sans); color: var(--ink2); background: #fff; border: 1px solid var(--edge); border-radius: 6px; padding: 0.4rem 0.75rem; cursor: pointer; }
+  .mp-run button:disabled { opacity: 0.4; cursor: default; }
+  .mp-run .mp-play { width: 4.6rem; }
+  .mp-run input { flex: 1 1 auto; min-width: 4rem; accent-color: var(--accent); }
+  .mp-when { flex: none; width: 10.2rem; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .mp-tip { position: absolute; z-index: 2; pointer-events: none; background: rgba(28,28,26,0.92); color: #fff; font-size: 0.9rem; line-height: 1.35; padding: 0.3rem 0.5rem; border-radius: 4px; white-space: nowrap; }
+  .mp-verdict { margin: 0 0 0.8rem; }
+  .mp-note { grid-column: 1; color: var(--muted); font-size: 0.92rem; margin: 0; }
+  @media (max-width: 860px) {
+    .mp { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+    .mp-side { display: contents; }
+    .mp-view { order: 1; } .mp-plot { order: 2; } .mp-run { order: 3; } .mp-models { order: 4; } .mp-note { order: 5; } .mp-more { order: 6; }
+    .mp-run { display: grid; grid-template-columns: 3rem 1fr 3rem; }
+    .mp-run button { min-height: 2.75rem; }
+    .mp-prev { grid-area: 1 / 1; } .mp-next { grid-area: 1 / 3; } .mp-run input { grid-area: 1 / 2; min-height: 2.75rem; margin: 0; }
+    .mp-when { grid-area: 2 / 1 / 3 / 3; width: auto; } .mp-run .mp-play { grid-area: 2 / 3; width: auto; padding: 0; }
+    .mp-models { grid-template-columns: 1fr 1fr; }
+    .mp-tog { min-height: 2.9rem; } .mp-tog span { display: block; } .mp-tog small { display: block; }
+    .mp-opt .mm-seg button { min-height: 2.75rem; }
+    .mp-view b { display: none; }
+  }
+  .mp-more { display: grid; gap: 0.85rem; }
+
+</style>
+<link rel="stylesheet" href="/assets/stage.css?v=0b51de9e21">
+<link rel="stylesheet" href="/assets/lightbox.css?v=f28cd59002">
+<script src="/assets/lightbox.js?v=d088301855" defer></script>
+<script src="/assets/site.js?v=aafab6987c" defer></script>
+<script data-goatcounter="https://scorvec.goatcounter.com/count" async src="https://gc.zgo.at/count.v4.js" integrity="sha384-nRw6qfbWyJha9LhsOtSb2YJDyZdKvvCFh0fJYlkquSFjUxp9FVNugbfy8q1jdxI+" crossorigin="anonymous"></script>
+</head>
+<body>
+<!-- sh:start -->
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="sh" id="site-header">
+  <div class="sh-in">
+    <a class="sh-brand" href="/">Shawn Corvec</a>
+    <button class="sh-toggle" type="button" aria-expanded="false" aria-controls="sh-menu">Menu</button>
+    <nav class="sh-nav" id="sh-menu" aria-label="Site">
+      <ul class="sh-list">
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g0">Models</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g0">
+            <div class="sh-col">
+              <div>
+                <h3>Maps</h3>
+                <ul>
+                  <li><a href="/models.html"><span class="sh-t">North America, short range</span><span class="sh-d">HRRR, RRFS and RDPS: radar, snow, storms</span></a></li>
+                  <li><a href="/samerica-models.html"><span class="sh-t">South America, to day 10</span><span class="sh-d">IFS control and GDPS, with soundings</span></a></li>
+                  <li><a href="/ens-anomalies.html"><span class="sh-t">Global ensembles</span><span class="sh-d">Four ensembles: anomalies and regimes</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Verification</h3>
+                <ul>
+                  <li><a href="/verification.html"><span class="sh-t">Model verification</span><span class="sh-d">Scorecards, maps and the database</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g1">Weather patterns</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g1">
+            <div class="sh-col">
+              <div>
+                <h3>The flow aloft</h3>
+                <ul>
+                  <li><a href="/circulation.html#dt"><span class="sh-t">Jet streams and tropopause</span><span class="sh-d">Tropopause, Pacific and subtropical jets, wave trains</span></a></li>
+                  <li><a href="/circulation.html#wcb"><span class="sh-t">Warm conveyor belts</span><span class="sh-d">Heating, PV, and the belts in 50 members</span></a></li>
+                  <li><a href="/circulation.html#telecon15"><span class="sh-t">Teleconnections</span><span class="sh-d">AO, NAO, PNA and more, calibrated</span></a></li>
+                  <li><a href="/aam.html"><span class="sh-t">Earth’s angular momentum and day length</span><span class="sh-d">Day length, momentum budget, mountain torques</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Moisture and rain</h3>
+                <ul>
+                  <li><a href="/ar.html"><span class="sh-t">Atmospheric rivers</span><span class="sh-d">Moisture plumes, landfall and their odds</span></a></li>
+                  <li><a href="/circulation.html#rainfc"><span class="sh-t">Rain forecast, weeks 1–2</span><span class="sh-d">Four ensembles, bias-adjusted, blended</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g2" aria-current="page">Tropics</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g2">
+            <div class="sh-col">
+              <div>
+                <h3>ENSO and the MJO</h3>
+                <ul>
+                  <li><a href="/enso.html"><span class="sh-t">El Niño monitor</span><span class="sh-d">ONI, RONI, the subsurface and winds</span></a></li>
+                  <li><a href="/enso-forecasts.html"><span class="sh-t">ENSO forecasts</span><span class="sh-d">Niño-3.4 from five centres</span></a></li>
+                  <li><a href="/mjo.html" aria-current="page"><span class="sh-t">MJO forecast</span><span class="sh-d">Four ensembles on one phase diagram</span></a></li>
+                  <li><a href="/tropical-waves.html"><span class="sh-t">Tropical waves</span><span class="sh-d">Kelvin and Rossby waves, now and ahead</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Circulation</h3>
+                <ul>
+                  <li><a href="/circulation.html#walker"><span class="sh-t">Walker and Hadley cells</span><span class="sh-d">The overturning, its outflow and descent</span></a></li>
+                  <li><a href="/circulation.html#mslp"><span class="sh-t">Tropical Pacific weather</span><span class="sh-d">Pressure, wind and simulated satellite, days 1–15</span></a></li>
+                  <li><a href="/circulation.html#troughs"><span class="sh-t">Convergence and monsoon troughs</span><span class="sh-d">Where the low-level wind converges, days 1–15</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g3">Stratosphere</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g3">
+            <div class="sh-col">
+              <div>
+                <h3>Forecasts</h3>
+                <ul>
+                  <li><a href="/ssw.html"><span class="sh-t">Polar vortex and SSW outlook</span><span class="sh-d">Sudden-warming odds, every vortex forecast, the season ahead</span></a></li>
+                  <li><a href="/reflection.html"><span class="sh-t">Wave reflection</span><span class="sh-d">The reflection index now, and what followed past events</span></a></li>
+                  <li><a href="/stratosphere.html#z10m/aifssubs//one/1"><span class="sh-t">Every ensemble member</span><span class="sh-d">One member at a time, from 10 hPa to the ground</span></a></li>
+                  <li><a href="/strat-models.html"><span class="sh-t">Stratosphere model maps</span><span class="sh-d">Polar maps at every level, zoomable</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Analyses and history</h3>
+                <ul>
+                  <li><a href="/strat-record.html#qbo"><span class="sh-t">QBO and past winters</span><span class="sh-d">The QBO, every warming since 1980, the circulation</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g4">Long range</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g4">
+            <div class="sh-col">
+              <div>
+                <h3>Extended range</h3>
+                <ul>
+                  <li><a href="/subseasonal.html"><span class="sh-t">GEPS, GEFS and AIFS-SUBS</span><span class="sh-d">Three extended ensembles, one switch, now with AIFS-SUBS</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Months and seasons</h3>
+                <ul>
+                  <li><a href="/seasonal.html"><span class="sh-t">Seasonal model forecasts</span><span class="sh-d">Seven C3S systems, CanSIPS to a year</span></a></li>
+                  <li><a href="/monthly-outlook.html"><span class="sh-t">Claude's long-range forecast</span><span class="sh-d">An experiment: seven months ahead</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g5">Observations</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g5">
+            <div class="sh-col">
+              <div>
+                <h3>Now</h3>
+                <ul>
+                  <li><a href="/satellite.html"><span class="sh-t">Satellite imagery</span><span class="sh-d">Infrared, the Pacific and South America</span></a></li>
+                  <li><a href="/goes.html"><span class="sh-t">GOES-East in true colour</span><span class="sh-d">Full disc and lightning, zoom to 0.5 km</span></a></li>
+                  <li><a href="/skewt/"><span class="sh-t">Sounding explorer</span><span class="sh-d">Radiosondes worldwide, live</span></a></li>
+                  <li><a href="/skewt/gaps.html"><span class="sh-t">US weather balloon launches</span><span class="sh-d">Made and missed, every site since 1958</span></a></li>
+                  <li><a href="/asos5.html"><span class="sh-t">Five-minute airport observations</span><span class="sh-d">22 major US airports, live</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Against normal</h3>
+                <ul>
+                  <li><a href="/records.html"><span class="sh-t">Global temperature records</span><span class="sh-d">Yesterday's, and today's so far</span></a></li>
+                  <li><a href="/snow.html"><span class="sh-t">Snow cover and depth</span><span class="sh-d">IMS, ERA5 and SNODAS, against normal</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g6">Aviation</button>
+          <div class="sh-menu sh-menu--cols sh-menu--one" id="sh-g6">
+            <div class="sh-col">
+              <div>
+                <h3>Hazards</h3>
+                <ul>
+                  <li><a href="/aviation.html"><span class="sh-t">Aviation hazards</span><span class="sh-d">Turbulence, icing, ceilings, visibility, wind shear</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g7">Climate</button>
+          <div class="sh-menu sh-menu--cols sh-menu--one" id="sh-g7">
+            <div class="sh-col">
+              <div>
+                <h3>Long-term change</h3>
+                <ul>
+                  <li><a href="/cloud-albedo.html"><span class="sh-t">Cloud cover and albedo</span><span class="sh-d">The planet's reflectivity since 2000</span></a></li>
+                  <li><a href="/climate.html"><span class="sh-t">US climate trends</span><span class="sh-d">Every county and month since 1895</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g8">Studies</button>
+          <div class="sh-menu sh-menu--cols sh-menu--one" id="sh-g8">
+            <div class="sh-col">
+              <div>
+                <h3>Studies</h3>
+                <ul>
+                  <li><a href="/enso.html#imp_reg"><span class="sh-t">ENSO impacts on the Americas</span><span class="sh-d">CMIP6 and the observed record</span></a></li>
+                  <li><a href="/mjo.html#mi"><span class="sh-t">MJO impacts</span><span class="sh-d">Each phase, season by season</span></a></li>
+                  <li><a href="/aifs-aam-budget.html"><span class="sh-t">AI models and conservation laws</span><span class="sh-d">Does the AIFS keep the budgets?</span></a></li>
+                  <li><a href="/momentum-budget.html"><span class="sh-t">The momentum budget explained</span><span class="sh-d">Every term, and how models get it</span></a></li>
+                  <li><a href="/torque-enso.html"><span class="sh-t">El Niño and angular momentum</span><span class="sh-d">Why the atmosphere spins up</span></a></li>
+                  <li><a href="/ersst-oisst.html"><span class="sh-t">Two ocean records, one El Niño</span><span class="sh-d">Why OISST and ERSST disagree in 2026</span></a></li>
+                  <li><a href="/solar-strat.html"><span class="sh-t">The solar cycle and the stratosphere</span><span class="sh-d">Three proposed routes, each tested</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu sh-item--me">
+          <button class="sh-link sh-menubtn sh-me" type="button" aria-expanded="false" aria-controls="sh-me">About</button>
+          <div class="sh-menu sh-menu--list sh-menu--me" id="sh-me">
+            <ul>
+              <li><a href="/about.html">About me</a></li>
+              <li><a href="/research.html">Publications</a></li>
+              <li><a href="/topics/">Explainers</a></li>
+              <li><a href="/guides/">Methods</a></li>
+              <li class="sh-me-ext"><a href="https://github.com/scorvec">GitHub</a></li>
+              <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en">Google Scholar</a></li>
+              <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/">LinkedIn</a></li>
+            </ul>
+          </div>
+        </li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<!-- sh:end -->
+<main id="main">
+  <div class="page-header">
+  <h1>MJO forecasts from the global ensembles</h1>
+  <p class="lede" data-now="mjo" hidden></p>
+  </div>
+  <div class="ss-layout">
+    <aside class="ss-rail" id="rail" aria-label="Figures"></aside>
+    <section class="ss-main">
+      <div class="crumb"><div class="path" id="crumb"></div>
+        <div class="nav"><button type="button" id="prevBtn" title="previous (←)">&larr; prev</button><button type="button" id="nextBtn" title="next (→)">next &rarr;</button></div></div>
+      <div class="opts"><div class="controls" id="opts-a"></div><div class="controls" id="opts-b"></div><div class="controls" id="opts-c"></div></div>
+      <div class="stage" id="stage"></div>
+      <p class="cap" id="cap"></p>
+      <div id="about"></div>
+    </section>
+  </div>
+  <div class="lightbox" id="lightbox"><img alt=""></div>
+  <div class="dom-holder">
+
+  <section id="mjo-models">
+  <p class="mp-verdict"><b>The ENSO- and IOD-removed forecast shows an MJO:</b> 78&nbsp;% of members hold one, ensemble-mean amplitude 1.2, reaching phase 8 by day 14.</p>
+  <div class="mp" id="mp" data-clean="1">
+    <div class="mp-run">
+      <button type="button" class="mp-prev" aria-label="Earlier run">&larr;</button><button type="button" class="mp-next" aria-label="Later run">&rarr;</button>
+      <button type="button" class="mp-play">Play</button>
+      <input type="range" min="0" max="0" value="0" aria-label="Forecast run"><b class="mp-when"></b>
+    </div>
+    <div class="mp-plot">
+      <canvas role="img" aria-label="MJO forecast of every ensemble: the observed track and each ensemble's mean on the phase wheel, or by date the members' amplitude and their share in each phase"></canvas>
+      <div class="mp-tip" hidden></div>
+    </div>
+    <p class="mp-note"><span class="mp-wheel">Numbers on a track: days after the run. </span>Black: observed; dashed: what followed the run.</p>
+    <div class="mp-side">
+      <div class="mp-opt mp-view"><b>View</b><span class="mm-seg mp-seg" data-k="view"><button type="button" data-v="wheel">phase wheel</button><button type="button" data-v="dates">by date</button></span></div>
+      <div class="mp-models"></div>
+      <div class="mp-more">
+        <div class="mp-opt mp-wheel"><b>Zoom</b><span class="mm-seg mp-seg" data-k="close"><button type="button" data-v="0">whole wheel</button><button type="button" data-v="1">close-up</button></span></div>
+        <div class="mp-opt"><b>Forecast days</b><span class="mm-seg mp-seg" data-k="horizon"><button type="button" data-v="15">15</button><button type="button" data-v="35">35</button><button type="button" data-v="46">46</button></span></div>
+        <div class="mp-opt mp-wheel"><b>Members' spread</b><span class="mm-seg mp-seg" data-k="spread"><button type="button" data-v="0">off</button><button type="button" data-v="1">on</button></span></div>
+        <div class="mp-opt"><b>Index</b><span class="mm-seg mp-seg" data-k="ix"><button type="button" data-v="rmm">winds</button><button type="button" data-v="vpm">velocity potential</button></span></div>
+        <div class="mp-opt"><b>ENSO and IOD signal</b><span class="mm-seg mp-seg" data-k="clean"><button type="button" data-v="0">included</button><button type="button" data-v="1">removed</button></span></div>
+      </div>
+    </div>
+  </div>
+  <template id="about-models">
+  <p class="chart-sources">ECMWF AIFS-ENS and IFS-ENS open data, &copy;&nbsp;2026 ECMWF,
+  source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>,
+  modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage
+  arising from their use. ECMWF AIFS-SUBS v0.1 (beta; model weights under CC&nbsp;BY&nbsp;4.0), run for this site from ECMWF
+  open-data analyses and not an ECMWF forecast. NOAA GEFS (AWS open data). ECCC GEPS (MSC Datamart; Data Source: Environment and Climate Change Canada).
+  ERA5 (ARCO), contains modified Copernicus Climate Change Service information 2026; NOAA OISST v2.1 and ERSST v6 (NOAA NCEI /
+  PSL); the observed RMM, computed here from ERA5 (ARCO and WeatherBench2).
+  Methods: RMM, Wheeler &amp; Hendon (2004, <i>Mon. Wea. Rev.</i> 132, 1917&ndash;1932,
+  <a href="https://doi.org/10.1175/1520-0493(2004)132%3C1917:AARMMI%3E2.0.CO;2">doi:10.1175/1520-0493(2004)132&lt;1917:AARMMI&gt;2.0.CO;2</a>);
+  VPM, Ventrice, Wheeler, Hendon, Schreck, Thorncroft &amp; Kiladis (2013, <i>Mon. Wea. Rev.</i> 141, 4197&ndash;4210,
+  <a href="https://doi.org/10.1175/MWR-D-12-00327.1">doi:10.1175/MWR-D-12-00327.1</a>).</p>
+  </template>
+  <script src="/assets/mjo_phase.js?v=3536497304" defer></script>
+  </section>
+
+
+  <section class="mi" id="mjo-impacts">
+  <h2>MJO impacts by phase and season</h2>
+  <p class="lede">11 CMIP6 models (63 members, 1979&ndash;2014), the observed record for comparison. Dots mark where the models agree; colours without dots are within the noise.</p>
+  <div class="mi-ctl">
+    <label>Composite <select id="mi-c"><option value="mjo">MJO phases</option><option value="mjo3">MJO phases, three at a time</option><option value="kw90w">Kelvin waves crossing 90&deg;W</option><option value="kw60w">Kelvin waves crossing 60&deg;W</option></select></label>
+    <label>Field <select id="mi-f"><option value="tas_na">2 m temperature · North America</option><option value="tas_sa">2 m temperature · South America</option><option value="pr_na">Precipitation (mm/day) · North America</option><option value="pr_sa">Precipitation (mm/day) · South America</option><option value="prpct_na">Precipitation (% of normal) · North America</option><option value="prpct_sa">Precipitation (% of normal) · South America</option><option value="prsn_na">Snowfall (mm of water) · North America</option><option value="prsnpct_na">Snowfall (% of normal) · North America</option><option value="pr_band">Precipitation (mm/day) · tropics</option><option value="prpct_band">Precipitation (% of normal) · tropics</option><option value="u850_band">850 hPa zonal wind · tropics</option><option value="chi_trop">200 hPa velocity potential · 45°S–45°N</option><option value="z500_nh">500 hPa height · Northern Hemisphere</option><option value="psl_nh">Sea-level pressure · Northern Hemisphere</option><option value="u250_nh">250 hPa zonal wind · Northern Hemisphere</option></select></label>
+    <label>Data <select id="mi-d"><option value="cmip6">CMIP6 (11 models)</option><option value="obs">Observed (for comparison)</option></select></label>
+    <label>Season <select id="mi-m"><optgroup label="Seasons"><option value='djf'>DJF</option><option value='mam'>MAM</option><option value='jja'>JJA</option><option value='son'>SON</option><option value='ndjfm'>Nov&ndash;Mar (NDJFM)</option></optgroup></select></label>
+    <label>Lag <select id="mi-l"><option value="10">Days +8 to +12 after the phase</option><option value="0">Same days (&minus;2 to +2)</option></select></label>
+    <label>View <select id="mi-v"><option value="strip">All eight panels</option><option value="loop">One phase at a time</option><option value="compare">CMIP6 above observed</option></select></label>
+    <label>ENSO <select id="mi-e"><option value="all">All years</option><option value="nino">El Ni&ntilde;o</option><option value="neutral">Neutral</option><option value="nina">La Ni&ntilde;a</option></select></label>
+  </div>
+  <iframe class="anim-embed mi-embed" id="mi-frame" title="MJO impact composites" loading="lazy"></iframe>
+  <iframe class="anim-embed mi-embed" id="mi-frame2" title="MJO impact composites, observed" loading="lazy" hidden></iframe>
+  <p class="chart-sources">Written by Claude, Anthropic&rsquo;s AI model, at the direction of <a href="/about.html">Shawn Corvec</a>, meteorologist. Not peer reviewed.</p>
+  <template id="about-mi">
+  <p class="chart-sources">CMIP6 historical daily fields (Eyring et al. 2016, <i>Geosci. Model Dev.</i> 9, 1937&ndash;1958;
+CC&nbsp;BY&nbsp;4.0) via the Pangeo cloud archive (anonymous GCS) &middot; ERA5 2&nbsp;m temperature, 500&nbsp;hPa height, sea-level pressure,
+winds, snowfall (ARCO-ERA5 on Google Cloud) and outgoing longwave radiation (Hersbach et al. 2020, <i>Q. J. R. Meteorol. Soc.</i> 146, 1999&ndash;2049; Copernicus C3S, CC&nbsp;BY&nbsp;4.0, contains
+modified Copernicus Climate Change Service information 2026), 1979&ndash;2024 &middot; GPCP 1DD v1.3 daily precipitation
+(Huffman et al. 2001, <i>J. Hydrometeor.</i> 2, 36&ndash;50; Adler et al. 2017, NOAA NCEI CDR,
+<a href="https://doi.org/10.7289/V5RX998Z">doi:10.7289/V5RX998Z</a>), 1997&ndash;2024 &middot; RMM index: Wheeler &amp; Hendon
+(2004, <i>Mon. Wea. Rev.</i> 132, 1917&ndash;1932), computed here from ERA5 &middot; FDR: Benjamini &amp; Hochberg
+1995, <i>J. R. Stat. Soc. B</i> 57, 289&ndash;300 &middot; Kelvin-wave filter: Wheeler &amp; Kiladis (1999, <i>J. Atmos.
+Sci.</i> 56, 374&ndash;399) &middot; static product, redrawn only when the analysis changes.</p>
+  </template>
+  </section>
+  <script>
+  (function () {
+    // the ENSO and Composite menus come last in the link, so one from before them (#mi/f/d/m/l/v) opens the same view
+    var phone = matchMedia("(max-width: 640px)");
+    var ids = ["mi-f", "mi-d", "mi-m", "mi-l", "mi-v", "mi-e", "mi-c"].filter(function (k) { return document.getElementById(k); }), el = {};
+    ids.forEach(function (k) { el[k] = document.getElementById(k); });
+    // default = #mi/tas_na/cmip6/djf/10/strip/all/mjo; a hash value that is not an option is ignored
+    var defs = {"mi-f": "tas_na", "mi-d": "cmip6", "mi-m": "djf", "mi-l": "10", "mi-v": "strip", "mi-e": "all", "mi-c": "mjo"};
+    var def = ids.map(function (k) { return defs[k]; });
+    function apply(h) {
+      ids.forEach(function (k, i) {
+        var v = h[i], ok = v && [].some.call(el[k].options, function (o) { return o.value === v; });
+        el[k].value = ok ? v : def[i];
+      });
+    }
+    apply((location.hash.indexOf("#mi/") === 0) ? location.hash.slice(4).split("/") : []);
+    var fr1 = document.getElementById("mi-frame"), fr2 = document.getElementById("mi-frame2");
+    function src(rid) {
+      return "sst_anim.html?embed=1&base=assets/mjo/impacts/anim&manifest=mjo_impacts_manifest.json&region="
+        + rid + "&regions=" + rid + "&start=0";
+    }
+    function go(push) {
+      var c = el["mi-c"].value, kw = c.indexOf("kw") === 0;
+      // Kelvin waves: the seasons only, all years, the days from the passage in place of a lag
+      [].forEach.call(el["mi-m"].querySelectorAll("option"), function (o) { o.disabled = kw && /^m[0-9][0-9]$/.test(o.value); });
+      if (kw && el["mi-m"].selectedOptions[0].disabled) el["mi-m"].value = "djf";
+      el["mi-l"].disabled = kw;
+      var f = el["mi-f"].value, d = el["mi-d"].value, mo = el["mi-m"].value, l = ("0" + el["mi-l"].value).slice(-2);
+      // ENSO splits the seasons only; a one-phase loop exists for single phases in all years only
+      var e = el["mi-e"] ? el["mi-e"].value : "all", month = /^m[0-9][0-9]$/.test(mo);
+      if (el["mi-e"]) {
+        el["mi-e"].disabled = month || kw;
+        if (month || kw) e = el["mi-e"].value = "all";
+      }
+      var noloop = (e !== "all") || c !== "mjo";
+      el["mi-v"].querySelector("option[value=loop]").disabled = noloop;
+      if (noloop && el["mi-v"].value === "loop") el["mi-v"].value = "strip";
+      var v = el["mi-v"].value, stem = "mi_" + f + "_";
+      var tail = kw ? "_" + mo + "_" + c : "_" + mo + (e !== "all" ? "_" + e : "") + "_l" + l + (c === "mjo3" ? "_t" : "");
+      el["mi-d"].disabled = (v === "compare");
+      var sx = phone.matches ? "_sp" : "_s";  // a phone gets the strip drawn for its width (fewer columns, larger type)
+      if (v === "compare") {
+        fr1.src = src(stem + "cmip6" + tail + sx); fr2.src = src(stem + "obs" + tail + sx); fr2.hidden = false;
+      } else {
+        fr1.src = src(stem + d + tail + (v === "strip" ? sx : ""));
+        if (!fr2.hidden) { fr2.hidden = true; fr2.removeAttribute("src"); }
+      }
+      if (push) history.replaceState(null, "", "#mi/" + ids.map(function (k) { return el[k].value; }).join("/"));
+    }
+    ids.forEach(function (k) { el[k].addEventListener("change", function () { go(true); }); });
+    phone.addEventListener("change", function () { go(false); });
+    go(false);
+    // a link to another view of this page (the site finder, a pasted #mi/... link) arrives as a hashchange
+    addEventListener("hashchange", function () {
+      var h2 = (location.hash.indexOf("#mi/") === 0) ? location.hash.slice(4).split("/") : null;
+      if (!h2 || h2.length < 5) return;
+      apply(h2);                                 // same validation as on load: stale values fall back to the defaults
+      go(false);
+      var st = document.getElementById("stage"); if (st) st.scrollIntoView({ block: "start" });
+    });
+  })();
+  </script>
+  </div>
+  <template id="about-chi">
+  <p class="chart-sources">Updated 2026-12-31 22:10Z · Auto-generated from the AIFS-ENS open data, &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use.
+  ECMWF AIFS-SUBS v0.1 (beta; model weights under CC&nbsp;BY&nbsp;4.0), run for this site from ECMWF open-data analyses and not an ECMWF forecast.
+  ERA5 1991&ndash;2020 (Hersbach et al. 2020; contains modified Copernicus Climate Change Service information 2026); NOAA OISST v2.1;
+  the observed RMM behind the phase patterns computed here from ERA5 after Wheeler &amp; Hendon (2004); wave bands after
+  Wheeler &amp; Kiladis (1999).</p>
+  </template>
+  <template id="about-chimap">
+  <p class="chart-sources">Updated 2026-12-31 22:10Z · Auto-generated from the AIFS-ENS and IFS-ENS open data, &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use.
+  Data Source: Environment and Climate Change Canada, GEPS extended ensemble (MSC Datamart), under the <a href="https://eccc-msc.github.io/open-data/licence/readme_en/">ECCC Data Servers End-use Licence</a>, and its GEPS8 hindcast 2001&ndash;2020; NOAA GEFSv12 and its reforecast 2000&ndash;2019 (NOAA Open Data Dissemination).
+  ECMWF AIFS-SUBS v0.1 (beta; model weights under CC&nbsp;BY&nbsp;4.0), run for this site from ECMWF open-data analyses and not an ECMWF forecast.
+  ERA5 1991&ndash;2020 (Hersbach et al. 2020; contains modified Copernicus Climate Change Service information 2026); NOAA OISST v2.1;
+  the observed RMM behind the phase patterns computed here from ERA5 after Wheeler &amp; Hendon (2004); wave bands after
+  Wheeler &amp; Kiladis (1999).</p>
+  </template>
+  <p class="meta">Updated 2026-12-31 22:10Z</p>
+</main>
+<script>
+window.STAGE = { groups: [{"label": "Forecast", "items": [["models", "Phase diagram", "every ensemble, run by run"], ["chi", "Time\u2013longitude chart", "the MJO without the El Ni\u00f1o pattern, with its phase"], ["chimap", "MJO-filtered velocity potential anomalies", "where its upper-level divergence is, in each ensemble"]]}, {"label": "Impacts", "items": [["mi", "Impacts by phase and season", "CMIP6 and observed composites, and Kelvin waves"]]}],
+  guide: "/guides/mjo.html",
+  aliases: { "mjo-clean": "models", "clean": "models", "mjo-models": "models", "rmm": "models", "ext": "models", "mjo-impacts": "mi" },
+  products: {
+    chi: { label: "MJO time–longitude chart: 200 hPa velocity potential without the El Niño pattern", about: "about-chi",
+           a: { label: "Ensemble", items: [["aifs", "AIFS-ENS, 15 days"], ["aifssubs", "AIFS-SUBS, 46 days"]] },
+           img: function (a) { return {"aifs": "assets/mjo/chi_hov.webp", "aifssubs": "assets/aifssubs/aifssubs_mjo_chi_hov.webp"}[a]; }, bust: "hourly" },
+    chimap: { label: "MJO-filtered velocity potential anomalies: 200 hPa, El Niño removed", about: "about-chimap",
+           a: { label: "Ensemble", items: [["aifs", "AIFS-ENS"], ["ifs", "IFS-ENS"], ["gefs", "GEFS"], ["geps", "GEPS"], ["aifssubs", "AIFS-SUBS"]] },
+           img: function (a) { return {"aifs": "assets/mjo/chi_map.webp", "ifs": "assets/mjo/chi_map_ifs.webp", "gefs": "assets/gefs/mjo_chi_map.webp", "geps": "assets/geps/mjo_chi_map.webp", "aifssubs": "assets/aifssubs/aifssubs_mjo_chi_map.webp"}[a]; }, bust: "hourly" },
+    models: { label: "MJO forecasts from the global ensembles", about: "about-models", dom: function () { return "mjo-models"; } },
+    mi: { label: "MJO impacts by phase and season", about: "about-mi", ownHash: true, dom: function () { return "mjo-impacts"; } }
+  }
+};
+</script>
+<script src="/assets/stage.js?v=dfcfb7be54" defer></script>
+<script>
+  // Size the animator iframe to its exact content height (plot + slider) so the slider is
+  // never clipped — sst_anim.html posts its height; we match it and drop the fixed aspect-ratio.
+  addEventListener('message', function (e) {
+    var d = e.data; if (!d || d.type !== 'sstAnimHeight') return;
+    var fr = document.querySelectorAll('iframe.anim-embed');
+    for (var i = 0; i < fr.length; i++) {
+      if (fr[i].contentWindow === e.source) {
+        fr[i].style.height = d.h + 'px'; fr[i].style.aspectRatio = 'auto'; fr[i].style.maxHeight = 'none';
+        fr[i].style.maxWidth = d.w ? d.w + 'px' : '';   // hug the height-capped plot (see sst.html)
+      }
+    }
+  });
+  addEventListener('resize', function () {
+    var fr = document.querySelectorAll('iframe.anim-embed');
+    for (var i = 0; i < fr.length; i++) fr[i].style.maxWidth = '';
+  });
+</script>
+<!-- sf:start -->
+<footer class="sf">
+  <div class="sf-in">
+    <p class="sf-disclaimer" role="note">This is not an operationally supported site. It is constantly being updated and improved by AI agents, with little human input. Products do not update in real time, may be delayed or break often, have not been checked for accuracy, and should not be relied on.</p>
+    <div class="sf-group">
+      <p class="sf-h" role="heading" aria-level="2">This site</p>
+      <ul>
+        <li><a href="/">Home</a></li>
+        <li><a href="/topics/">Explainers</a></li>
+        <li><a href="/guides/">Methods</a></li>
+        <li><a href="/stats.html">Visitor stats</a></li>
+      </ul>
+      <p class="sf-cite"><b>Using something from this site?</b> Please credit Shawn Corvec, scorvec.com, with a link to the page, and the data sources it names. <a href="/about.html#cite">How to cite</a></p>
+    </div>
+    <div class="sf-group sf-group--me">
+      <p class="sf-h" role="heading" aria-level="2">Shawn Corvec</p>
+      <ul>
+        <li><a href="/about.html">About</a></li>
+        <li><a href="/research.html">Publications</a></li>
+        <li><a href="https://github.com/scorvec" rel="noopener">GitHub</a></li>
+        <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/" rel="noopener">LinkedIn</a></li>
+        <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en" rel="noopener">Google Scholar</a></li>
+      </ul>
+      <p class="sf-contact">Questions or corrections? Contact me at <a href="mailto:shawn@scorvec.com">shawn@scorvec.com</a></p>
+    </div>
+  </div>
+</footer>
+<!-- sf:end -->
+</body>
+</html>

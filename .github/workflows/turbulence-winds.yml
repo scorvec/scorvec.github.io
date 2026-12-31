@@ -1,0 +1,44 @@
+name: Turbulence winds
+
+# scripts/turbulence/winds.py: the HRRR's wind over the mountains at the hours of past cases. Artifact only.
+on:
+  workflow_dispatch:
+    inputs:
+      cases:
+        description: 'The run of "Turbulence cases" whose hours are read'
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt
+
+jobs:
+  winds:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/turbulence
+            scripts/geps
+            scripts/lib
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet numpy scipy eccodes netCDF4 pyproj
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: cases-*
+          path: cases
+          run-id: ${{ inputs.cases }}
+          github-token: ${{ github.token }}
+      - run: python -u scripts/turbulence/winds.py cases winds.npz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: winds
+          path: winds.npz
+          retention-days: 30

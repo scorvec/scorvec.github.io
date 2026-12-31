@@ -1,0 +1,57 @@
+name: Hadley cells - AIFS-SUBS weeks 3-6 against its hindcast (drift and skill)
+
+# scripts/mjo/src/overturn_subs.py: the drift of AIFS-SUBS's zonal-mean meridional wind at weeks 3-6, from its hindcast
+# (release aifs-subs-hindcast-zonal-v1) against ERA5 (WeatherBench2), and the weeks whose skill passes, committed as
+# scripts/mjo/data/reference/overturn_subs.npz for the strength chart (hadley_timeseries.py). Run after a new model
+# version's hindcast or a change to the cells' metrics, from late December to February: the newest live run gives the
+# members' scatter, and the hindcast's season is winter.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Install Python dependencies
+        run: pip install -r scripts/mjo/requirements-mjo.txt
+      - name: Drift and skill
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python scripts/mjo/src/test_overturn_subs.py
+          gh release download aifs-subs-hindcast-zonal-v1 -R "$GITHUB_REPOSITORY" -p 'hcv_*.npz' -D held
+          newest=$(gh release view aifs-subs-run -R "$GITHUB_REPOSITORY" --json assets \
+            --jq '[.assets[].name | select(startswith("aifssubs_hadley_"))] | max // empty')
+          [ -n "$newest" ] || { echo "::error::no live run to take the members' scatter from"; exit 1; }
+          gh release download aifs-subs-run -R "$GITHUB_REPOSITORY" -p "$newest" -D live
+          python scripts/mjo/src/overturn_subs.py verify --held held --live "live/$newest"
+      - name: Commit & push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          OUT=scripts/mjo/data/reference/overturn_subs.npz
+          SNAP=$(mktemp -d); cp "$OUT" "$SNAP/"
+          for i in 1 2 3 4 5; do
+            if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
+            git reset --hard origin/main
+            cp "$SNAP/overturn_subs.npz" "$OUT"
+            git add -f "$OUT"
+            if git diff --staged --quiet; then echo "No changes; skipping commit."; exit 0; fi
+            git commit -m "Hadley cells: AIFS-SUBS weeks 3-6 drift and skill on its hindcast"
+            if timeout 180 git push; then echo "Pushed on attempt $i."; exit 0; fi
+            echo "Push $i rejected; resyncing and retrying…"
+            sleep 5
+          done
+          echo "ERROR: could not push after 5 attempts." >&2
+          exit 1

@@ -1,0 +1,149 @@
+name: Global ensemble maps — super-ensemble
+
+# ens-anomalies.html's super-ensemble (scripts/ensmaps/ensmaps_super.py): the IFS-ENS, AIFS-ENS, GEFS and GEPS runs
+# from the same 00 or 12 UTC start, a quarter each, from the four runs' statistics in the release ensmaps-stats
+# (ensmaps.yml keeps them, scripts/ensmaps/stats_store.sh; nothing is fetched from any model's server). After each
+# ensemble's run this plans the newest cycle all four have on their pages; it makes that cycle when it is new or one of
+# its runs was made again since (IFS-ENS adds its 0.1-deg 2 m temperature hours after the rest), and exits in about a
+# minute otherwise. Each super run's own statistics
+# (super-<cycle>.npz in the same release) serve the change maps of the super runs up to 48 h later; older ones are
+# deleted. Frames to the frames store only, then the manifest (assets/models/ensmaps_super.json) to main.
+on:
+  workflow_run:
+    workflows:
+      - "Global ensemble maps — IFS-ENS"
+      - "Global ensemble maps — AIFS-ENS"
+      - "Global ensemble maps — GEFS"
+      - "Global ensemble maps — GEPS"
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      cycle:
+        description: "Cycle YYYYMMDDHH, 00 or 12Z (blank = the newest all four ensembles have)"
+        required: false
+        default: ""
+      force:
+        description: "Make it again even when it is made from the same four runs"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ensmaps-super
+  cancel-in-progress: false
+
+env:
+  FRAMES_S3_BUCKET: ${{ secrets.FRAMES_S3_BUCKET }}
+  FRAMES_S3_ENDPOINT: ${{ secrets.FRAMES_S3_ENDPOINT }}
+  FRAMES_S3_REGION: ${{ secrets.FRAMES_S3_REGION }}
+  FRAMES_S3_ACCESS_KEY_ID: ${{ secrets.FRAMES_S3_ACCESS_KEY_ID }}
+  FRAMES_S3_SECRET_ACCESS_KEY: ${{ secrets.FRAMES_S3_SECRET_ACCESS_KEY }}
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+  PYTHONUNBUFFERED: '1'
+
+jobs:
+  run:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main   # a workflow_run event checks out the default branch as it is now; the dispatch says so too
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/ensmaps/
+            /scripts/lib/
+            /scripts/models/publish_data.sh
+            /scripts/constraints.txt
+            /assets/models/ensmaps_*.json
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          pip install --quiet numpy scipy pandas pillow 'pyproj>=3.7.2' \
+            "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"
+      - name: Plan
+        id: plan
+        env:
+          CYCLE: ${{ inputs.cycle }}
+          FORCE: ${{ inputs.force && '--force' || '' }}
+        run: |
+          set -euo pipefail
+          # main's CURRENT manifests, not the checkout's (a run queued behind another checks out an older commit)
+          timeout 60 git fetch -q --filter=blob:none --depth 1 origin main
+          for m in ifs aifs gefs geps super; do
+            if git show "FETCH_HEAD:assets/models/ensmaps_$m.json" > "/tmp/ensmaps_$m.json" 2>/dev/null; then
+              cp "/tmp/ensmaps_$m.json" "assets/models/ensmaps_$m.json"
+            else rm -f "assets/models/ensmaps_$m.json"; fi
+          done
+          python scripts/ensmaps/ensmaps_super.py plan --manifests assets/models ${CYCLE:+--cycle "$CYCLE"} $FORCE > "$RUNNER_TEMP/plan.txt"
+          read -r cyc < "$RUNNER_TEMP/plan.txt" || true
+          echo "cycle=${cyc:-}" >> "$GITHUB_OUTPUT"
+          if [ -z "${cyc:-}" ]; then echo "nothing new"; exit 0; fi
+          prev=""   # the earlier super runs the change maps compare with (ensmaps_super.CHANGES)
+          for h in 12 24 36 48; do prev="$prev $(date -u -d "${cyc:0:8} ${cyc:8:2}:00 $h hours ago" +%Y%m%d%H)"; done
+          echo "prev=$prev" >> "$GITHUB_OUTPUT"; echo "floor=${prev##* }" >> "$GITHUB_OUTPUT"
+          echo "super-ensemble $cyc"
+      - name: The four runs' statistics of the cycle and the earlier super runs'
+        if: steps.plan.outputs.cycle != ''
+        env:
+          CYC: ${{ steps.plan.outputs.cycle }}
+          PREV: ${{ steps.plan.outputs.prev }}
+        run: |
+          for m in ifs aifs gefs geps; do scripts/ensmaps/stats_store.sh get "in/$m" "$m" "$CYC"; done
+          scripts/ensmaps/stats_store.sh get super_stats super $PREV
+      - name: Combine, publish
+        id: run
+        if: steps.plan.outputs.cycle != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FRAMES_BRANCH: "off"
+          CYC: ${{ steps.plan.outputs.cycle }}
+        run: |
+          set -euo pipefail
+          ls -la in/* super_stats 2>/dev/null || true
+          L="$RUNNER_TEMP/lists"
+          python scripts/ensmaps/ensmaps_super.py run --cycle "$CYC" --stats-dir in --prev-dir super_stats \
+            --save "super_stats/$CYC.npz" --site . --manifests assets/models \
+            --manifest-in assets/models/ensmaps_super.json --lists "$L"
+          if [ ! -f "super_stats/$CYC.npz" ]; then echo "no super run made"; exit 0; fi
+          echo "made=1" >> "$GITHUB_OUTPUT"
+          if [ ! -s "$L/publish.txt" ]; then echo "::warning::super $CYC is older than the run on the page - not published"; exit 0; fi
+          SRC=. PRUNE="$(tr '\n' ' ' < "$L/prune.txt")" PRUNE_OLDER="$(cat "$L/floor.txt")" scripts/models/publish_data.sh $(cat "$L/publish.txt") > /dev/null
+          echo "done=1" >> "$GITHUB_OUTPUT"
+      - name: Keep this super run's statistics for the next ones
+        if: steps.run.outputs.made == '1'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CYC: ${{ steps.plan.outputs.cycle }}
+        run: scripts/ensmaps/stats_store.sh put "super_stats/$CYC.npz" super "$CYC"
+      - name: Delete the statistics of super runs more than 48 h older
+        if: steps.run.outputs.made == '1'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FLOOR: ${{ steps.plan.outputs.floor }}
+        run: scripts/ensmaps/stats_store.sh prune super "$FLOOR"
+      - name: Commit & push the manifest
+        if: steps.run.outputs.done == '1'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          OUT=assets/models/ensmaps_super.json
+          SNAP=$(mktemp -d)
+          cp "$OUT" "$SNAP/"
+          for i in 1 2 3 4 5; do
+            if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
+            git reset -q --hard origin/main
+            cp "$SNAP/$(basename "$OUT")" "$OUT"
+            git add -f "$OUT"
+            if git diff --staged --quiet; then echo "No changes; skipping commit."; exit 0; fi
+            git commit -q -m "ensmaps: super ${{ steps.plan.outputs.cycle }}"
+            if timeout 180 git push origin HEAD:main; then echo "Pushed on attempt $i."; exit 0; fi
+            sleep 5
+          done
+          echo "ERROR: could not push after 5 attempts." >&2
+          exit 1

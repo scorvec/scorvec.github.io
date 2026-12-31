@@ -1,0 +1,31 @@
+name: Site health check
+
+# Once a day: every page and every link or asset it names answers, the homepage's numbers are recent, and no
+# workflow's newest finished run is a failure (scripts/site/health.py). A finding fails the run; a clean day is quiet.
+on:
+  schedule:
+  - cron: '40 12 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: health
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/site
+      - name: Look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run list -R "$GITHUB_REPOSITORY" -L 1000 --json workflowName,status,conclusion,createdAt > /tmp/runs.json
+          python3 scripts/site/health.py --runs /tmp/runs.json

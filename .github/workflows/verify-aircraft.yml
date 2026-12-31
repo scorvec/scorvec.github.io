@@ -1,0 +1,99 @@
+name: Forecasts against airliners
+
+# Adds what airliners measured at 00Z of each day (NOAA's public MADIS archive, two days behind) to the verification
+# database, with the errors of GFS, the IFS control, AIFS and GDPS against it (scripts/verify/aircraft.py;
+# acobs_<day>.npz and acstat_<day>.parquet in releases verify-upper-YYYY-MM). The forecasts are the database's own
+# (verify-upper.yml, which runs before). A day is added once ERA5 and every run valid on it are held; days the database
+# has are skipped, the newest missing ones first. Then the scores verification.html draws, assets/verification/
+# aircraft.json, on main. The days' sums are kept in the cache: each file of a release costs a request.
+on:
+  schedule:
+    - cron: '40 11 * * *'
+  workflow_dispatch:
+    inputs:
+      most:
+        description: 'Days added at most'
+        default: '40'
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt
+  MVERIFY: "mverify[grib,zarr] @ git+https://github.com/scorvec/nwp_verification@6403ee4b913fbdddd5af0e4519859e52a0da7532"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: verify-aircraft
+  cancel-in-progress: false
+
+jobs:
+  days:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts
+            assets/verification
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: pip install --quiet "$MVERIFY" netCDF4 matplotlib==3.10.9 cartopy==0.25.0
+      - run: python scripts/verify/test_aircraft.py
+      - name: Add the days the database lacks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MOST: ${{ inputs.most || '40' }}
+        run: |
+          W="$RUNNER_TEMP"
+          scripts/verify/verifydb.sh list > "$W/have.txt"
+          days=$(python scripts/verify/aircraft.py plan --have "$W/have.txt" --files "$W/need.txt" --most "$MOST")
+          echo "days: ${days:-none}; $(wc -w < "$W/need.txt") files"
+          [ -n "$days" ] || exit 0
+          # shellcheck disable=SC2046  # the file names are meant to split
+          scripts/verify/verifydb.sh get "$W/fields" $(cat "$W/need.txt")
+          failed=""
+          for d in $days; do   # a day that fails is left for the next pass
+            python scripts/verify/aircraft.py day --day "$d" --fields "$W/fields" --archive-out "$W/db-new" \
+              || { echo "::warning::$d failed, left for the next pass"; failed="$failed $d"; }
+          done
+          if [ -d "$W/db-new" ]; then scripts/verify/verifydb.sh upload "$W/db-new"; fi
+          if [ -n "$failed" ]; then echo "::error::days not added:$failed"; exit 1; fi
+      - uses: actions/cache/restore@v6
+        if: ${{ !cancelled() }}
+        with:
+          path: ${{ runner.temp }}/sums
+          key: aircraft-sums-${{ github.run_id }}
+          restore-keys: aircraft-sums-
+      - name: Scores
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          W="$RUNNER_TEMP"; mkdir -p "$W/sums"
+          scripts/verify/verifydb.sh list > "$W/have.txt"
+          missing=$(grep '^acstat_' "$W/have.txt" | while read -r n; do [ -e "$W/sums/$n" ] || echo "$n"; done)
+          # shellcheck disable=SC2086  # the file names are meant to split
+          [ -z "$missing" ] || scripts/verify/verifydb.sh get "$W/sums" $missing
+          python scripts/verify/aircraft.py score --derived "$W/sums" --out assets/verification/aircraft.json
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() }}
+        with:
+          path: ${{ runner.temp }}/sums
+          key: aircraft-sums-${{ github.run_id }}
+      - name: Commit & push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4 5; do
+            timeout 120 git fetch --filter=blob:none origin main || { sleep 5; continue; }
+            git reset -q FETCH_HEAD
+            git add assets/verification/aircraft.json
+            if git diff --staged --quiet; then echo "no changes"; exit 0; fi
+            git commit -q -m "data update: forecasts against airliners $(date -u +%Y-%m-%d)"
+            if timeout 180 git push origin HEAD:main; then echo "pushed (attempt $i)"; exit 0; fi
+            git reset -q --soft HEAD^   # undo the commit; refetch and rebuild it
+            sleep 5
+          done
+          echo "push failed after retries"; exit 1

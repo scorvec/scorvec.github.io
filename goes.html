@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GOES-East true colour and lightning | Shawn Corvec</title>
+<meta name="description" content="The full disc of GOES-East in true colour with GLM lightning: a new image every ten minutes, the last 48 hours to play back, and half-kilometre detail.">
+<link rel="canonical" href="https://scorvec.com/goes.html">
+<link rel="preconnect" href="https://scorvec-store.b-cdn.net" crossorigin>
+<link rel="preload" as="fetch" href="https://scorvec-store.b-cdn.net/assets/goes/latest.json" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css?v=69c04d87d3">
+<style>
+  .gvw { display: flex; flex-direction: column; height: calc(100vh - var(--top, 64px) - 12px); height: calc(100dvh - var(--top, 64px) - 12px); min-height: 400px; }
+  .gv { position: relative; flex: 1 1 0; min-height: 0; background: #000; overflow: hidden; }
+  .gv canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #gl { touch-action: none; cursor: grab; }
+  #gl.drag { cursor: grabbing; }
+  #gl:focus-visible { outline: 3px solid #9cc3f5; outline-offset: -3px; }
+  #names { pointer-events: none; }
+  .gv-panel { position: absolute; box-sizing: border-box; background: rgba(8, 12, 20, 0.78); color: #f3f5f8; border-radius: 10px; }
+  .gv-title { left: 12px; top: 12px; padding: 8px 14px 9px; max-width: calc(100% - 84px); }
+  .gv-title h1 { font-size: var(--t-h1-compact); font-weight: 600; margin: 0; color: #fff; line-height: 1.25; }
+  .gv-title p { margin: 2px 0 0; font-size: 1rem; color: #d5dbe5; font-variant-numeric: tabular-nums; }
+  .gv-zoom { right: 12px; top: 12px; display: grid; }
+  @media (max-width: 640px) { .gv-title { left: 8px; top: 8px; padding: 5px 10px 6px; max-width: calc(100% - 72px); } .gv-title p { margin: 0; font-size: 0.9rem; } .gv-zoom { right: 8px; top: 8px; } }
+  .gv-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 6px 14px; background: var(--panel); border-bottom: 1px solid var(--edge); color: var(--ink); font-size: 1rem; }
+  .gv-play { display: flex; align-items: center; gap: 8px; flex: 1 1 30rem; min-width: 0; }
+  .gv-play input { flex: 1; min-width: 60px; height: 40px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+  .gv-bar button, .gv-bar select { height: 40px; border: 1px solid var(--edge); border-radius: 8px; background: var(--panel); color: var(--ink); font: 600 1rem/1 var(--sans); padding: 0 10px; cursor: pointer; }
+  .gv-bar button:hover, .gv-bar select:hover { border-color: var(--accent); color: var(--accent); }
+  .gv-bar #play { min-width: 84px; background: var(--accent); border-color: var(--accent); color: #fff; }
+  .gv-bar #play:hover { background: var(--accent-hi); color: #fff; }
+  .gv-bar button:disabled, .gv-bar select:disabled { opacity: .45; cursor: default; }
+  .gv-show { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; }
+  .gv button { width: 44px; height: 44px; border: 0; background: none; color: #fff; font: 600 24px/1 var(--sans); cursor: pointer; }
+  .gv button:hover { color: #9cc3f5; }
+  .gv button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; vertical-align: middle; }
+  .gv-bar label { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; font-size: 1rem; cursor: pointer; }
+  .gv-show input { width: 18px; height: 18px; accent-color: var(--accent); }
+  .gv-age { display: inline-block; width: 64px; height: 10px; border: 1px solid var(--edge); border-radius: 4px; background: linear-gradient(90deg, #fffbd0, #ffd23c 30%, #ff7a1c 70%, #c22a10); }
+</style>
+<script src="/assets/graticule.js?v=10f3c5f104"></script>
+<script src="/assets/site.js?v=aafab6987c" defer></script>
+<script data-goatcounter="https://scorvec.goatcounter.com/count" async src="https://gc.zgo.at/count.v4.js" integrity="sha384-nRw6qfbWyJha9LhsOtSb2YJDyZdKvvCFh0fJYlkquSFjUxp9FVNugbfy8q1jdxI+" crossorigin="anonymous"></script>
+</head>
+<body>
+<!-- sh:start -->
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="sh" id="site-header">
+  <div class="sh-in">
+    <a class="sh-brand" href="/">Shawn Corvec</a>
+    <button class="sh-toggle" type="button" aria-expanded="false" aria-controls="sh-menu">Menu</button>
+    <nav class="sh-nav" id="sh-menu" aria-label="Site">
+      <ul class="sh-list">
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g0">Models</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g0">
+            <div class="sh-col">
+              <div>
+                <h3>Maps</h3>
+                <ul>
+                  <li><a href="/models.html"><span class="sh-t">North America, short range</span><span class="sh-d">HRRR, RRFS and RDPS: radar, snow, storms</span></a></li>
+                  <li><a href="/samerica-models.html"><span class="sh-t">South America, to day 10</span><span class="sh-d">IFS control and GDPS, with soundings</span></a></li>
+                  <li><a href="/ens-anomalies.html"><span class="sh-t">Global ensembles</span><span class="sh-d">Four ensembles: anomalies and regimes</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Verification</h3>
+                <ul>
+                  <li><a href="/verification.html"><span class="sh-t">Model verification</span><span class="sh-d">Scorecards, maps and the database</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g1">Weather patterns</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g1">
+            <div class="sh-col">
+              <div>
+                <h3>The flow aloft</h3>
+                <ul>
+                  <li><a href="/circulation.html#dt"><span class="sh-t">Jet streams and tropopause</span><span class="sh-d">Tropopause, Pacific and subtropical jets, wave trains</span></a></li>
+                  <li><a href="/circulation.html#wcb"><span class="sh-t">Warm conveyor belts</span><span class="sh-d">Heating, PV, and the belts in 50 members</span></a></li>
+                  <li><a href="/circulation.html#telecon15"><span class="sh-t">Teleconnections</span><span class="sh-d">AO, NAO, PNA and more, calibrated</span></a></li>
+                  <li><a href="/aam.html"><span class="sh-t">Earth’s angular momentum and day length</span><span class="sh-d">Day length, momentum budget, mountain torques</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Moisture and rain</h3>
+                <ul>
+                  <li><a href="/ar.html"><span class="sh-t">Atmospheric rivers</span><span class="sh-d">Moisture plumes, landfall and their odds</span></a></li>
+                  <li><a href="/circulation.html#rainfc"><span class="sh-t">Rain forecast, weeks 1–2</span><span class="sh-d">Four ensembles, bias-adjusted, blended</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g2">Tropics</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g2">
+            <div class="sh-col">
+              <div>
+                <h3>ENSO and the MJO</h3>
+                <ul>
+                  <li><a href="/enso.html"><span class="sh-t">El Niño monitor</span><span class="sh-d">ONI, RONI, the subsurface and winds</span></a></li>
+                  <li><a href="/enso-forecasts.html"><span class="sh-t">ENSO forecasts</span><span class="sh-d">Niño-3.4 from five centres</span></a></li>
+                  <li><a href="/mjo.html"><span class="sh-t">MJO forecast</span><span class="sh-d">Four ensembles on one phase diagram</span></a></li>
+                  <li><a href="/tropical-waves.html"><span class="sh-t">Tropical waves</span><span class="sh-d">Kelvin and Rossby waves, now and ahead</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Circulation</h3>
+                <ul>
+                  <li><a href="/circulation.html#walker"><span class="sh-t">Walker and Hadley cells</span><span class="sh-d">The overturning, its outflow and descent</span></a></li>
+                  <li><a href="/circulation.html#mslp"><span class="sh-t">Tropical Pacific weather</span><span class="sh-d">Pressure, wind and simulated satellite, days 1–15</span></a></li>
+                  <li><a href="/circulation.html#troughs"><span class="sh-t">Convergence and monsoon troughs</span><span class="sh-d">Where the low-level wind converges, days 1–15</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g3">Stratosphere</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g3">
+            <div class="sh-col">
+              <div>
+                <h3>Forecasts</h3>
+                <ul>
+                  <li><a href="/ssw.html"><span class="sh-t">Polar vortex and SSW outlook</span><span class="sh-d">Sudden-warming odds, every vortex forecast, the season ahead</span></a></li>
+                  <li><a href="/reflection.html"><span class="sh-t">Wave reflection</span><span class="sh-d">The reflection index now, and what followed past events</span></a></li>
+                  <li><a href="/stratosphere.html#z10m/aifssubs//one/1"><span class="sh-t">Every ensemble member</span><span class="sh-d">One member at a time, from 10 hPa to the ground</span></a></li>
+                  <li><a href="/strat-models.html"><span class="sh-t">Stratosphere model maps</span><span class="sh-d">Polar maps at every level, zoomable</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Analyses and history</h3>
+                <ul>
+                  <li><a href="/strat-record.html#qbo"><span class="sh-t">QBO and past winters</span><span class="sh-d">The QBO, every warming since 1980, the circulation</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g4">Long range</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g4">
+            <div class="sh-col">
+              <div>
+                <h3>Extended range</h3>
+                <ul>
+                  <li><a href="/subseasonal.html"><span class="sh-t">GEPS, GEFS and AIFS-SUBS</span><span class="sh-d">Three extended ensembles, one switch, now with AIFS-SUBS</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Months and seasons</h3>
+                <ul>
+                  <li><a href="/seasonal.html"><span class="sh-t">Seasonal model forecasts</span><span class="sh-d">Seven C3S systems, CanSIPS to a year</span></a></li>
+                  <li><a href="/monthly-outlook.html"><span class="sh-t">Claude's long-range forecast</span><span class="sh-d">An experiment: seven months ahead</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g5" aria-current="page">Observations</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g5">
+            <div class="sh-col">
+              <div>
+                <h3>Now</h3>
+                <ul>
+                  <li><a href="/satellite.html"><span class="sh-t">Satellite imagery</span><span class="sh-d">Infrared, the Pacific and South America</span></a></li>
+                  <li><a href="/goes.html" aria-current="page"><span class="sh-t">GOES-East in true colour</span><span class="sh-d">Full disc and lightning, zoom to 0.5 km</span></a></li>
+                  <li><a href="/skewt/"><span class="sh-t">Sounding explorer</span><span class="sh-d">Radiosondes worldwide, live</span></a></li>
+                  <li><a href="/skewt/gaps.html"><span class="sh-t">US weather balloon launches</span><span class="sh-d">Made and missed, every site since 1958</span></a></li>
+                  <li><a href="/asos5.html"><span class="sh-t">Five-minute airport observations</span><span class="sh-d">22 major US airports, live</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Against normal</h3>
+                <ul>
+                  <li><a href="/records.html"><span class="sh-t">Global temperature records</span><span class="sh-d">Yesterday's, and today's so far</span></a></li>
+                  <li><a href="/snow.html"><span class="sh-t">Snow cover and depth</span><span class="sh-d">IMS, ERA5 and SNODAS, against normal</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g6">Aviation</button>
+          <div class="sh-menu sh-menu--cols sh-menu--one" id="sh-g6">
+            <div class="sh-col">
+              <div>
+                <h3>Hazards</h3>
+                <ul>
+                  <li><a href="/aviation.html"><span class="sh-t">Aviation hazards</span><span class="sh-d">Turbulence, icing, ceilings, visibility, wind shear</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g7">Climate</button>
+          <div class="sh-menu sh-menu--cols sh-menu--one" id="sh-g7">
+            <div class="sh-col">
+              <div>
+                <h3>Long-term change</h3>
+                <ul>
+                  <li><a href="/cloud-albedo.html"><span class="sh-t">Cloud cover and albedo</span><span class="sh-d">The planet's reflectivity since 2000</span></a></li>
+                  <li><a href="/climate.html"><span class="sh-t">US climate trends</span><span class="sh-d">Every county and month since 1895</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g8">Studies</button>
+          <div class="sh-menu sh-menu--cols sh-menu--one" id="sh-g8">
+            <div class="sh-col">
+              <div>
+                <h3>Studies</h3>
+                <ul>
+                  <li><a href="/enso.html#imp_reg"><span class="sh-t">ENSO impacts on the Americas</span><span class="sh-d">CMIP6 and the observed record</span></a></li>
+                  <li><a href="/mjo.html#mi"><span class="sh-t">MJO impacts</span><span class="sh-d">Each phase, season by season</span></a></li>
+                  <li><a href="/aifs-aam-budget.html"><span class="sh-t">AI models and conservation laws</span><span class="sh-d">Does the AIFS keep the budgets?</span></a></li>
+                  <li><a href="/momentum-budget.html"><span class="sh-t">The momentum budget explained</span><span class="sh-d">Every term, and how models get it</span></a></li>
+                  <li><a href="/torque-enso.html"><span class="sh-t">El Niño and angular momentum</span><span class="sh-d">Why the atmosphere spins up</span></a></li>
+                  <li><a href="/ersst-oisst.html"><span class="sh-t">Two ocean records, one El Niño</span><span class="sh-d">Why OISST and ERSST disagree in 2026</span></a></li>
+                  <li><a href="/solar-strat.html"><span class="sh-t">The solar cycle and the stratosphere</span><span class="sh-d">Three proposed routes, each tested</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu sh-item--me">
+          <button class="sh-link sh-menubtn sh-me" type="button" aria-expanded="false" aria-controls="sh-me">About</button>
+          <div class="sh-menu sh-menu--list sh-menu--me" id="sh-me">
+            <ul>
+              <li><a href="/about.html">About me</a></li>
+              <li><a href="/research.html">Publications</a></li>
+              <li><a href="/topics/">Explainers</a></li>
+              <li><a href="/guides/">Methods</a></li>
+              <li class="sh-me-ext"><a href="https://github.com/scorvec">GitHub</a></li>
+              <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en">Google Scholar</a></li>
+              <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/">LinkedIn</a></li>
+            </ul>
+          </div>
+        </li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<!-- sh:end -->
+<main id="main">
+  <div class="gvw" id="gvw">
+  <div class="gv" id="gv">
+    <canvas id="gl" tabindex="0" aria-label="Full disc of GOES-East. Drag to pan, scroll or pinch to zoom; arrow keys, plus and minus also work; space plays the loop, comma and full stop step through it."></canvas>
+    <canvas id="names" aria-hidden="true"></canvas>
+    <div class="gv-panel gv-title"><h1>GOES-East true colour and lightning</h1><p id="when" role="status">Loading&hellip;</p></div>
+    <div class="gv-panel gv-zoom">
+      <button type="button" id="in" aria-label="Zoom in">+</button>
+      <button type="button" id="out" aria-label="Zoom out">&minus;</button>
+      <button type="button" id="home" aria-label="Whole disc"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></svg></button>
+    </div>
+  </div>
+  <div class="gv-bar">
+    <div class="gv-play" role="group" aria-label="Time">
+      <button type="button" id="play" disabled>Play</button>
+      <button type="button" id="prev" aria-label="Previous image" disabled>&lsaquo;</button>
+      <input type="range" id="time" min="0" max="0" value="0" aria-label="Image time" disabled>
+      <button type="button" id="next" aria-label="Next image" disabled>&rsaquo;</button>
+      <select id="span" aria-label="Length of the loop" disabled><option value="3">3 hours</option><option value="6">6 hours</option><option value="12">12 hours</option><option value="24">24 hours</option><option value="48">48 hours</option></select>
+    </div>
+    <div class="gv-show">
+      <label><input type="checkbox" id="s-glm" checked> Lightning</label>
+      <span>new <span class="gv-age"></span> 10 min old</span>
+      <label><input type="checkbox" id="s-map" checked> Borders</label>
+      <label><input type="checkbox" id="s-grid" checked> Lat/lon lines</label>
+      <label><input type="checkbox" id="s-names" checked> Names</label>
+      <label><input type="checkbox" id="s-basins"> Hydro basins</label>
+      <span id="detail"></span>
+      <a href="/guides/satellite.html#goes">Guide</a>
+    </div>
+  </div>
+  </div>
+</main>
+<script>
+(function () {
+  "use strict";
+  // The satellite's own fixed grid is the map (scripts/goes/grid.py): x, y in 0.5 km pixels, N across, so nothing is
+  // projected here. Level z of the picture is 2^z tiles across; level 5 is the full resolution.
+  var ROOT = "https://scorvec-store.b-cdn.net/assets/goes/", N = 21696, Z = 5, CELLS = 8;
+  var MAP = "?v=5";   // raised when the map is rebuilt: its files are kept by the browser
+  var $ = function (id) { return document.getElementById(id); };
+  var box = $("gv"), cv = $("gl"), nm = $("names"), ctx = nm.getContext("2d");
+  var gl = cv.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
+  if (!gl) { $("when").textContent = "This page needs WebGL 2, which this browser does not offer."; return; }
+  var W = 0, H = 0, dpr = 1, view = { x: N / 2, y: N / 2, s: 0 }, goal = null, fitted = true;   // s: device px per 0.5 km pixel
+  var frames = [], earth = [], byId = new Map(), at = -1, shown = -1;   // at: the image asked for; shown: the one drawn
+  var loop = [], timed = false, playing = false, head = 0, clock = 0;    // loop: the indexes the slider runs over
+  var tiles = new Map(), live = 0, tick = 0, ready = [], dirty = false;
+  var KEEP = (navigator.deviceMemory || 4) >= 8 ? 320 : 130, AT_ONCE = 12;   // textures held, 1.8 MB each
+  var STEP = { 3: 1, 6: 1, 12: 2, 24: 3, 48: 6 }, HOLD = 90, REST = 800;     // ten-minute steps per image; ms per image and at the end
+  var stats = window.GOES = { t0: performance.now(), bytes: 0, tiles: 0 };
+
+  function program(vs, fs) {
+    var p = gl.createProgram();
+    [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].forEach(function (d) {
+      var s = gl.createShader(d[0]); gl.shaderSource(s, "#version 300 es\nprecision highp float;\n" + d[1]); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      gl.attachShader(p, s);
+    });
+    gl.linkProgram(p);
+    var u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (var i = 0; i < n; i++) { var a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); }
+    return { p: p, u: u };
+  }
+  var VIEW = "uniform vec2 c; uniform vec2 k;\nvec4 at(vec2 p) { return vec4((p - c) * k, 0., 1.); }\n";   // k: grid px -> clip space
+  var pTile = program(VIEW + "uniform vec4 r; uniform vec4 t; out vec2 q;\n" +
+    "void main() { vec2 v = vec2(gl_VertexID & 1, gl_VertexID >> 1); q = t.xy + v * t.zw; gl_Position = at(r.xy + v * r.zw); }",
+    // enlarged with a Catmull-Rom curve (nine bilinear reads), not bilinear, then sharpened against the pixels around, more
+    // the larger a pixel is drawn: the instrument's own blur is about a pixel
+    "uniform sampler2D m; uniform float sharp; in vec2 q; out vec4 o;\n" +
+    "vec3 at(vec2 p) { return texture(m, p).rgb; }\n" +
+    "void main() { vec2 n = vec2(textureSize(m, 0)), e = 1. / n, p = q * n, c = floor(p - .5) + .5, f = p - c;\n" +
+    "vec2 a = f * (-.5 + f * (1. - .5 * f)), b = 1. + f * f * (-2.5 + 1.5 * f), d = f * (.5 + f * (2. - 1.5 * f)), g = f * f * (-.5 + .5 * f), h = b + d;\n" +
+    "vec2 l = (c - 1.) * e, r = (c + 2.) * e, k = (c + d / h) * e;\n" +
+    "vec3 v = (at(vec2(l.x, l.y)) * a.x + at(vec2(k.x, l.y)) * h.x + at(vec2(r.x, l.y)) * g.x) * a.y + (at(vec2(l.x, k.y)) * a.x + at(k) * h.x + at(vec2(r.x, k.y)) * g.x) * h.y\n" +
+    "+ (at(vec2(l.x, r.y)) * a.x + at(vec2(k.x, r.y)) * h.x + at(vec2(r.x, r.y)) * g.x) * g.y;\n" +
+    "vec3 w = (at(q + vec2(e.x, 0.)) + at(q - vec2(e.x, 0.)) + at(q + vec2(0., e.y)) + at(q - vec2(0., e.y))) * .25;\n" +
+    "o = vec4(clamp(v + sharp * (v - w), 0., 1.), 1.); }");
+  // a segment is a quad `w` px wide and one px of dark edge either side, so it shows over cloud and over sea alike
+  var pLine = program(VIEW + "uniform float w; uniform vec2 px; layout(location=0) in vec2 a; layout(location=1) in vec2 b; out float d;\n" +
+    "void main() { vec4 A = at(a), B = at(b); vec2 t = (B.xy - A.xy) * px; float l = length(t); t = l > 0. ? t / l : vec2(1., 0.);\n" +
+    "float h = w * .5 + 1.5; d = (gl_VertexID & 1) == 0 ? -h : h; gl_Position = ((gl_VertexID >> 1) == 0 ? A : B) + vec4(vec2(-t.y, t.x) * d / px, 0., 0.); }",
+    "uniform float w; uniform vec4 col; in float d; out vec4 o;\n" +
+    "void main() { float e = abs(d) - w * .5, f = clamp(.5 - e, 0., 1.), h = clamp(1.5 - e, 0., 1.) * .45;\n" +
+    "float al = (f + h * (1. - f)) * col.a; o = vec4(col.rgb * f * col.a, al); }");
+  // a flash is a small disc with a dark rim, which shows on white cloud and on dark ground; a wide flash is drawn a little larger
+  var pGlm = program(VIEW + "uniform float d; layout(location=0) in vec2 a; layout(location=1) in vec2 b; out float g; out float r;\n" +
+    "void main() { g = b.x; r = d * mix(1., .75, g) * (1. + min(b.y * 2.5, .6)) * .5; gl_Position = at(a); gl_PointSize = 2. * r + 4.; }",
+    "uniform float rim; in float g; in float r; out vec4 o;\n" +
+    "void main() { float e = length(gl_PointCoord - .5) * (2. * r + 4.) - r, f = clamp(.5 - e, 0., 1.), h = clamp(rim + .5 - e, 0., 1.) * .7;\n" +
+    "vec3 c = g < .3 ? mix(vec3(1., .97, .55), vec3(1., .82, .16), g / .3) : g < .7 ? mix(vec3(1., .82, .16), vec3(1., .46, .08), (g - .3) / .4) : mix(vec3(1., .46, .08), vec3(.78, .14, .05), (g - .7) / .3);\n" +
+    "o = vec4(c * f, f + h * (1. - f)); }");
+  var bare = gl.createVertexArray();
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.clearColor(0, 0, 0, 1);
+
+  function texture(img) {
+    var t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, img);
+    [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]
+      .forEach(function (p) { gl.texParameteri(gl.TEXTURE_2D, p[0], p[1]); });
+    return t;
+  }
+  function draw() { if (!dirty) { dirty = true; requestAnimationFrame(paint); } }
+
+  // ── the picture ────────────────────────────────────────────────────────────────────────────────────────────────
+  // the finest tile there is at or above (z, y, x): the night side stops at level 3, space has none
+  function finest(f, z, y, x) {
+    for (; z >= 0; z--, y >>= 1, x >>= 1) {
+      var i = (y << z) + x, b = f.bits[z];
+      if (b[i >> 3] & (128 >> (i & 7))) return [z, y, x];
+      if (z <= 3) return null;
+    }
+  }
+  function key(f, z, y, x) { return f.id + "/" + z + "-" + y + "-" + x; }
+  function span() { return [view.x - W / 2 / view.s, view.y - H / 2 / view.s, view.x + W / 2 / view.s, view.y + H / 2 / view.s]; }
+  function level() { return Math.max(0, Math.min(Z, Math.ceil(Z + Math.log2(view.s) - 0.05))); }
+  function covering(f, z, margin) {   // the tiles that show the view at level z, nearest the middle first
+    var r = span(), t = N / (1 << z), top = (1 << z) - 1, out = [], have = {}, lim = function (v) { return Math.max(0, Math.min(top, Math.floor(v))); };
+    if (r[2] < 0 || r[3] < 0 || r[0] > N || r[1] > N) return out;
+    for (var y = lim(r[1] / t - margin); y <= lim(r[3] / t + margin); y++) for (var x = lim(r[0] / t - margin); x <= lim(r[2] / t + margin); x++)
+    {
+      var q = finest(f, z, y, x), id = q && key(f, q[0], q[1], q[2]);
+      if (!q || have[id]) continue;
+      have[id] = 1; out.push({ f: f, id: id, d: Math.hypot((x + .5) * t - view.x, (y + .5) * t - view.y) });
+    }
+    return out.sort(function (a, b) { return a.d - b.d; });
+  }
+  // the loop's level: sharp at the page's own pixels, less where that many images of it would not fit in memory
+  function loopLevel() {
+    var z = Math.max(0, Math.min(level(), Math.ceil(Z + Math.log2(view.s / dpr) - .1))), f = frames[shown < 0 ? at : shown];
+    while (z > 0 && covering(f, z, 0).length * loop.length > KEEP * .8) z--;
+    return z;
+  }
+  function has(f, z) { return covering(f, z, 0).every(function (q) { var e = tiles.get(q.id); return e && e.tex; }); }
+  function request(id) {
+    var stop = new AbortController(), e = { stop: stop, tex: null, used: tick };
+    tiles.set(id, e); live++;
+    fetch(ROOT + id + ".bin", { cache: "force-cache", signal: stop.signal })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then(function (b) { stats.bytes += b.byteLength; return createImageBitmap(new Blob([b], { type: "image/avif" }), { colorSpaceConversion: "none", premultiplyAlpha: "none" }); })
+      .then(function (im) { ready.push([e, im]); stats.tiles++; draw(); },
+            function (err) {
+              if (err.name === "AbortError") { tiles.delete(id); return; }
+              e.failed = true;
+              setTimeout(function () { if (tiles.get(id) === e) { tiles.delete(id); draw(); } }, 5000);   // then asked for again
+              if (err.name === "InvalidStateError" || err.name === "EncodingError") $("when").textContent = "This browser cannot show AVIF images; please update it.";
+            })
+      .then(function () { live--; load(); });
+  }
+  function load() {
+    if (at < 0) return;
+    var want = new Set(), next = [], z = level(), f = frames[at];
+    function ask(list) {
+      list.forEach(function (q) {
+        if (want.has(q.id)) return; want.add(q.id);
+        var e = tiles.get(q.id); if (e) e.used = tick; else next.push(q.id);
+      });
+    }
+    // The image shown: the whole view at a quarter of the detail first (a sixteenth of the bytes), then the detail
+    if (!playing) { ask(covering(f, Math.max(0, z - 2), 0)); ask(covering(f, z, 0)); }
+    if (timed) {   // the loop: every 8th image first, then those between, so it plays at once and fills in
+      var lz = loopLevel(), seen = {};
+      [8, 4, 2, 1].forEach(function (n) { for (var i = loop.length - 1; i >= 0; i -= n) if (!seen[i]) { seen[i] = 1; ask(covering(frames[loop[i]], lz, 0)); } });
+    } else if (!live && !goal && !held.size) ask(covering(f, z, .5));   // idle: a ring around the view
+    tiles.forEach(function (e, id) { if (!e.tex && !e.failed && !want.has(id) && !ready.some(function (r) { return r[0] === e; })) e.stop.abort(); });
+    for (var i = 0; i < next.length && live < AT_ONCE; i++) request(next[i]);
+    if (!live && !next.length && !stats.done) stats.done = performance.now() - stats.t0;
+    getGlm(f); if (timed && next.length < AT_ONCE) loop.forEach(function (i) { getGlm(frames[i]); });
+  }
+  function paintTiles() {
+    gl.useProgram(pTile.p); gl.bindVertexArray(bare); place(pTile);
+    var f = frames[shown], z = playing ? loopLevel() : level(), t = N / (1 << z), r = span(), top = (1 << z) - 1, fine = 0, all = 0;
+    var x0 = Math.max(0, Math.floor(r[0] / t)), x1 = Math.min(top, Math.floor(r[2] / t)), y0 = Math.max(0, Math.floor(r[1] / t)), y1 = Math.min(top, Math.floor(r[3] / t));
+    for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) {
+      var e = null, k = 0;
+      for (; k <= z; k++) { e = tiles.get(key(f, z - k, y >> k, x >> k)); if (e && e.tex) break; e = null; }   // it, or the finest one over it
+      var q = finest(f, z, y, x); if (q) { all++; if (e && z - k === q[0]) fine++; }
+      if (!e && base && base.id === f.id) { e = base; k = z; }
+      if (!e) continue;
+      e.used = tick;
+      var u = 1 / (1 << k), m = (1 << k) - 1;
+      gl.bindTexture(gl.TEXTURE_2D, e.tex);
+      gl.uniform1f(pTile.u.sharp, e === base ? 0 : Math.max(.35, Math.min(.9, .35 + .4 * Math.log2(view.s * (1 << (Z - z + k))))));
+      gl.uniform4f(pTile.u.r, x * t, y * t, t, t); gl.uniform4f(pTile.u.t, (x & m) * u, (y & m) * u, u, u);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    var km = 0.5 * (1 << (Z - z)), text = fine < all && !playing ? "Sharpening…" : "Detail: " + km + " km" + (z === Z ? " (full)" : "");
+    if (text !== detail) $("detail").textContent = detail = text;
+  }
+  function forget() {
+    var have = []; tiles.forEach(function (e, id) { if (e.tex && e.used < tick - 1) have.push([e.used, id, e]); });
+    if (have.length <= KEEP) return;
+    have.sort(function (a, b) { return a[0] - b[0]; }).slice(0, have.length - KEEP).forEach(function (h) { gl.deleteTexture(h[2].tex); tiles.delete(h[1]); });
+  }
+  var base = null, detail = "";
+
+  // ── the map: lines already on the grid (scripts/goes/build_map.py) ─────────────────────────────────────────────
+  var maps = {}, asked = {}, places = [], basins = [];   // maps: by file, "map0", "map1", "basins"
+  var STYLE = [[1.5, [.86, .95, 1, .8]], [1.5, [1, .88, .45, .85]], [1, [1, 1, 1, .38]], [2, [.36, 1, .62, .95]]];   // coast, border, state, basin: width, colour
+  function getMap(n) {
+    if (asked[n]) return; asked[n] = true;
+    fetch(ROOT + "map/" + n + ".bin" + MAP, { cache: "force-cache" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(function (buf) {
+      stats.bytes += buf.byteLength;
+      var hl = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))).cells;
+      var d = new Uint8Array(buf, 4 + hl), i = 0, total = head.reduce(function (s, c) { return s + c[3] - c[4]; }, 0), seg = new Uint16Array(total * 4), k = 0;
+      function v() { var n = 0, sh = 0, b; do { b = d[i++]; n |= (b & 127) << sh; sh += 7; } while (b & 128); return n; }
+      function zz() { var n = v(); return n & 1 ? -((n + 1) >> 1) : n >> 1; }
+      var cells = head.map(function (c) {
+        var from = k / 4; i = c[2];
+        for (var l = 0; l < c[4]; l++) for (var n = v(), x = 0, y = 0, j = 0; j < n; j++) {
+          var px = x, py = y; x += zz(); y += zz();
+          if (j) { seg[k++] = px; seg[k++] = py; seg[k++] = x; seg[k++] = y; }
+        }
+        return { layer: c[0], x: c[1] % CELLS, y: Math.floor(c[1] / CELLS), from: from, n: k / 4 - from };
+      });
+      var vao = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, seg, gl.STATIC_DRAW);
+      [0, 1].forEach(function (a) { gl.enableVertexAttribArray(a); gl.vertexAttribDivisor(a, 1); });
+      maps[n] = { vao: vao, buf: b, cells: cells }; gl.bindVertexArray(null); draw();
+    }).catch(function () { asked[n] = false; });
+  }
+  function paintMap() {
+    var fine = view.s > .22; if (fine) getMap("map1");
+    paintLines(fine && maps.map1 || maps.map0, [2, 0, 1]);
+  }
+  function getBasins() {
+    getMap("basins"); if (asked.names) return; asked.names = true;
+    fetch(ROOT + "map/basins.json" + MAP, { cache: "force-cache" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) { basins = d; draw(); }).catch(function () { asked.names = false; });
+  }
+  function paintLines(m, layers) {
+    if (!m) return;
+    var r = span(), t = N / CELLS, pad = t * .1, k = Math.min(dpr, 2);
+    gl.useProgram(pLine.p); place(pLine, 2); gl.uniform2f(pLine.u.px, W / 2, H / 2);
+    gl.bindVertexArray(m.vao); gl.bindBuffer(gl.ARRAY_BUFFER, m.buf);
+    layers.forEach(function (layer) {
+      if (layer === 2 && view.s / dpr < .07) return;
+      gl.uniform1f(pLine.u.w, STYLE[layer][0] * k * (view.s / dpr < .07 ? .7 : 1)); gl.uniform4fv(pLine.u.col, STYLE[layer][1]);
+      m.cells.forEach(function (c) {
+        if (c.layer !== layer || (c.x + 1) * t + pad < r[0] || c.x * t - pad > r[2] || (c.y + 1) * t + pad < r[1] || c.y * t - pad > r[3]) return;
+        gl.vertexAttribPointer(0, 2, gl.UNSIGNED_SHORT, false, 8, c.from * 8); gl.vertexAttribPointer(1, 2, gl.UNSIGNED_SHORT, false, 8, c.from * 8 + 4);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, c.n);
+      });
+    });
+  }
+  // lines of latitude and longitude (assets/graticule.js) through the satellite's projection (scripts/goes/grid.py)
+  var A = 6378137, B = 6356752.31414, FAR = 42164160, LON0 = -75 * Math.PI / 180, RAD = 14e-6, X0 = -.151865;
+  function fromLL(lon, lat) {
+    var e2 = 1 - B * B / A / A, phi = Math.atan(B * B / A / A * Math.tan(lat * Math.PI / 180)), dl = lon * Math.PI / 180 - LON0;
+    var r = B / Math.sqrt(1 - e2 * Math.pow(Math.cos(phi), 2)), x = FAR - r * Math.cos(phi) * Math.cos(dl), y = r * Math.cos(phi) * Math.sin(dl), z = r * Math.sin(phi);
+    if (FAR * (FAR - x) < y * y + A * A / B / B * z * z) return null;
+    return [(Math.asin(y / Math.hypot(x, y, z)) - X0) / RAD, (-X0 - Math.atan(z / x)) / RAD];
+  }
+  function toLL(i, j) {
+    var x = X0 + RAD * i, y = -X0 - RAD * j, cx = Math.cos(x), cy = Math.cos(y), sx = Math.sin(x), sy = Math.sin(y);
+    var a = sx * sx + cx * cx * (cy * cy + A * A / B / B * sy * sy), b = -2 * FAR * cx * cy, d = b * b - 4 * a * (FAR * FAR - A * A);
+    if (d < 0) return null;
+    var r = (-b - Math.sqrt(d)) / (2 * a), px = r * cx * cy, py = r * sx, pz = r * cx * sy;
+    return [(LON0 + Math.atan2(py, FAR - px)) * 180 / Math.PI, Math.atan(A * A / B / B * pz / Math.hypot(FAR - px, py)) * 180 / Math.PI];
+  }
+  function paintGraticule() {
+    var s = view.s / dpr, w = W / dpr, h = H / dpr;
+    var g = Graticule.of({ w: w, h: h, ll: function (x, y) { return toLL(view.x + (x - w / 2) / s, view.y + (y - h / 2) / s); },
+      px: function (lon, lat) { var q = fromLL(lon, lat); return q && [(q[0] - view.x) * s + w / 2, (q[1] - view.y) * s + h / 2]; } });
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    Graticule.lines(ctx, g, { ink: "rgba(255,255,255,.55)" }); Graticule.names(ctx, g, { ink: "#ffffff", halo: "rgba(0,0,0,.75)" });
+  }
+  function paintNames() {
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H); if ($("s-grid").checked) paintGraticule();
+    var on = $("s-basins").checked; if (!$("s-names").checked && !on) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.lineJoin = "round"; ctx.textBaseline = "middle";
+    var s = view.s / dpr, w = W / dpr, h = H / dpr, zoom = Math.log2(156543 * s / 500), taken = [], count = 0;   // web-map zoom, which the ranks are on
+    var big = Math.max(0, Math.min(1, (zoom - 3) / 3));
+    if (on) {   // a basin's name in the middle of it, once the basin is wide enough to hold it
+      ctx.font = "600 15px 'Source Sans 3', Arial, sans-serif";
+      basins.forEach(function (p) {
+        if (p[3] > zoom + 1.5) return;
+        var tw = ctx.measureText(p[0]).width, x = (p[1] - view.x) * s + w / 2, y = (p[2] - view.y) * s + h / 2, b = [x - tw / 2 - 4, y - 10, x + tw / 2 + 4, y + 10];
+        if (b[2] < 0 || b[0] > w || b[3] < 0 || b[1] > h || taken.some(function (o) { return b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]; })) return;
+        taken.push(b); ctx.strokeStyle = "rgba(0,0,0,.8)"; ctx.lineWidth = 3.8; ctx.strokeText(p[0], x - tw / 2, y); ctx.fillStyle = "#8dffb8"; ctx.fillText(p[0], x - tw / 2, y);
+      });
+    }
+    for (var i = 0; $("s-names").checked && i < places.length && count < 260; i++) {
+      var p = places[i], land = p[4] === 0;
+      if (p[3] > zoom + (land ? .4 : 1.2)) continue;
+      if (land && zoom > 7.5) continue;
+      var x = (p[1] - view.x) * s + w / 2, y = (p[2] - view.y) * s + h / 2;
+      if (x < -40 || y < -10 || x > w + 40 || y > h + 10) continue;
+      if (Math.hypot(p[1] - N / 2, p[2] - N / 2) > N * .475) continue;   // squeezed against the limb
+      var size = land ? 15 + 3 * big : p[5] ? 16.5 + 1.5 * big : 14.5 + big;
+      ctx.font = (land || p[5] || p[4] === 1 ? "600 " : "500 ") + size + "px 'Source Sans 3', Arial, sans-serif";
+      var text = land ? p[0].toUpperCase() : p[0], tw = ctx.measureText(text).width, th = size * .62 + 1, spot = null;
+      var spots = land ? [[x - tw / 2, y]] : [[x + 8, y], [x - 8 - tw, y], [x - tw / 2, y - size * .95], [x - tw / 2, y + size * .95]];
+      for (var j = 0; j < spots.length && !spot; j++) {   // a city's name goes right of its dot, or left, above or below where that is taken
+        var q = spots[j], b = [q[0] - 4, q[1] - th, q[0] + tw + 4, q[1] + th];
+        if (b[2] < w && b[0] > 0 && !taken.some(function (o) { return b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]; })) spot = q;
+      }
+      if (!spot) continue;
+      taken.push(b); if (!land) taken.push([x - 5, y - 5, x + 5, y + 5]); count++;
+      ctx.strokeStyle = "rgba(0,0,0,.8)"; ctx.lineWidth = 3.8; ctx.strokeText(text, spot[0], spot[1]);
+      ctx.fillStyle = land ? "#ffe9a8" : "#ffffff"; ctx.fillText(text, spot[0], spot[1]);
+      if (!land) { ctx.beginPath(); ctx.arc(x, y, p[5] || p[4] === 1 ? 4 : 2.8, 0, 7); ctx.lineWidth = 2.4; ctx.stroke(); ctx.fill(); }
+    }
+  }
+
+  // ── lightning ──────────────────────────────────────────────────────────────────────────────────────────────────
+  function getGlm(f) {
+    if (f.glm) return; f.glm = { n: 0 };
+    fetch(ROOT + f.id + "/glm.bin", { cache: "force-cache" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(function (buf) {
+      stats.bytes += buf.byteLength;
+      var vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, buf, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.UNSIGNED_SHORT, false, 6, 0);
+      gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.UNSIGNED_BYTE, true, 6, 4);
+      gl.bindVertexArray(null); f.glm = { vao: vao, n: buf.byteLength / 6 }; draw();
+    }).catch(function () { setTimeout(function () { f.glm = null; }, 5000); });
+  }
+  function paintGlm() {
+    var glm = frames[shown].glm; if (!glm || !glm.n || !$("s-glm").checked) return;
+    gl.useProgram(pGlm.p); place(pGlm); gl.uniform1f(pGlm.u.d, Math.max(2, Math.min(7, 2.6 + 1.1 * Math.log2(view.s / dpr / .04))) * dpr); gl.uniform1f(pGlm.u.rim, Math.min(dpr, 1.5));
+    gl.bindVertexArray(glm.vao); gl.drawArrays(gl.POINTS, 0, glm.n);
+  }
+
+  // ── the view ───────────────────────────────────────────────────────────────────────────────────────────────────
+  function place(p, unit) { var u = unit || 1; gl.uniform2f(p.u.c, view.x * u, view.y * u); gl.uniform2f(p.u.k, 2 * view.s / W / u, -2 * view.s / H / u); }
+  function fit() { return Math.min(W, H) / N * .985; }
+  function clamp(v) {
+    v.s = Math.max(fit() * .8, Math.min(2 * dpr, v.s));
+    v.x = Math.max(0, Math.min(N, v.x)); v.y = Math.max(0, Math.min(N, v.y)); return v;
+  }
+  function paint() {
+    dirty = false; tick++; if (at < 0) return;
+    advance();
+    if (goal) {   // ease toward the zoom asked for, holding the point under the pointer
+      var f = goal.s / view.s, step = Math.abs(Math.log(f)) < .004 ? f : Math.pow(f, .24), s1 = view.s * step;
+      if (goal.home) { view.x += (N / 2 - view.x) * .24; view.y += (N / 2 - view.y) * .24; }
+      else { view.x += goal.px * (1 / view.s - 1 / s1); view.y += goal.py * (1 / view.s - 1 / s1); }
+      view.s = s1; clamp(view);
+      if (step === f && (!goal.home || Math.hypot(view.x - N / 2, view.y - N / 2) < 20)) { if (goal.home) { view.x = view.y = N / 2; fitted = true; } goal = null; settle(); }
+      draw();
+    }
+    for (var i = 0; i < (playing ? 6 : 4) && ready.length; i++) { var r = ready.shift(); r[0].tex = texture(r[1]); r[0].used = tick; r[1].close(); }
+    if (ready.length) draw();
+    gl.viewport(0, 0, W, H); gl.clear(gl.COLOR_BUFFER_BIT);
+    pick(); if (shown < 0) return;
+    paintTiles(); if ($("s-map").checked) paintMap(); if ($("s-basins").checked) { getBasins(); paintLines(maps.basins, [3]); } paintGlm(); paintNames(); gl.bindVertexArray(null);
+    if (!stats.first && base) stats.first = performance.now() - stats.t0;
+    forget(); load();
+  }
+  var later = 0;
+  function settle() { clearTimeout(later); later = setTimeout(function () {
+    history.replaceState(null, "", fitted ? location.pathname + location.search : "#" + [Math.round(view.x), Math.round(view.y), (view.s / dpr).toPrecision(3)].join(",")); }, 250); }
+  function zoom(f, px, py) { fitted = false; var s = (goal ? goal.s : view.s) * f; goal = clamp({ s: s, x: 0, y: 0 }); goal.px = px || 0; goal.py = py || 0; draw(); }
+  function size() {
+    $("gvw").style.setProperty("--top", Math.round($("gvw").getBoundingClientRect().top + scrollY) + "px");
+    dpr = Math.min(window.devicePixelRatio || 1, 2); var w = Math.round(box.clientWidth * dpr), h = Math.round(box.clientHeight * dpr);
+    if (w === W && h === H) return;
+    W = cv.width = nm.width = w; H = cv.height = nm.height = h; if (fitted) { view.x = view.y = N / 2; view.s = fit(); } clamp(view); draw();
+  }
+  var held = new Map(), pinch = 0;
+  function local(e) { var r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * dpr, (e.clientY - r.top) * dpr]; }
+  function mid() { var p = Array.from(held.values()), n = p.length, x = 0, y = 0; p.forEach(function (q) { x += q[0] / n; y += q[1] / n; }); return [x, y, n > 1 ? Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]) : 0]; }
+  cv.addEventListener("pointerdown", function (e) { cv.setPointerCapture(e.pointerId); held.set(e.pointerId, local(e)); goal = null; cv.classList.add("drag"); });
+  cv.addEventListener("pointermove", function (e) {
+    if (!held.has(e.pointerId)) return;
+    var a = mid(); held.set(e.pointerId, local(e)); var b = mid();
+    if (a[0] === b[0] && a[1] === b[1] && a[2] === b[2]) return;
+    var gx = view.x + (a[0] - W / 2) / view.s, gy = view.y + (a[1] - H / 2) / view.s;   // the ground under the fingers stays there
+    if (a[2] && b[2]) view.s *= b[2] / a[2];
+    clamp(view); view.x = gx - (b[0] - W / 2) / view.s; view.y = gy - (b[1] - H / 2) / view.s; clamp(view); fitted = false; draw();
+  });
+  ["pointerup", "pointercancel"].forEach(function (n) { cv.addEventListener(n, function (e) { held.delete(e.pointerId); if (!held.size) cv.classList.remove("drag"); settle(); draw(); }); });
+  cv.addEventListener("wheel", function (e) {
+    e.preventDefault(); var p = local(e), d = e.deltaY * (e.deltaMode === 1 ? 30 : 1);
+    zoom(Math.exp(-Math.max(-240, Math.min(240, d)) * (e.ctrlKey ? .01 : .0028)), p[0] - W / 2, p[1] - H / 2);
+  }, { passive: false });
+  cv.addEventListener("dblclick", function (e) { var p = local(e); zoom(e.shiftKey ? .4 : 2.5, p[0] - W / 2, p[1] - H / 2); });
+  cv.addEventListener("keydown", function (e) {
+    var m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (m) { view.x += m[0] * W * .15 / view.s; view.y += m[1] * H * .15 / view.s; clamp(view); fitted = false; settle(); draw(); }
+    else if (e.key === "+" || e.key === "=") zoom(1.6); else if (e.key === "-") zoom(1 / 1.6); else if (e.key === "0") home(); else if (e.key === " " && loop.length > 1) play(!playing); else if ((e.key === "," || e.key === ".") && loop.length > 1) go(loop.indexOf(at) + (e.key === "." ? 1 : -1)); else return;
+    e.preventDefault();
+  });
+  function home() { goal = { s: fit(), home: true }; draw(); }
+
+  // ── time ───────────────────────────────────────────────────────────────────────────────────────────────────────
+  function when(id) {
+    return new Date(Date.UTC(+id.slice(0, 4), id.slice(4, 6) - 1, +id.slice(6, 8), +id.slice(8, 10), +id.slice(10, 12)))
+      .toLocaleString("en-US", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC" }) + " UTC";
+  }
+  function minutes(id) { return Date.UTC(+id.slice(0, 4), id.slice(4, 6) - 1, +id.slice(6, 8), +id.slice(8, 10), +id.slice(10, 12)) / 6e4; }
+  function pick() {   // draw the image asked for once the view of it is here; until then the last one stays
+    var f = frames[at];
+    if (at !== shown && (shown < 0 || playing || has(f, timed ? loopLevel() : Math.max(0, level() - 2)))) { shown = at; $("when").textContent = when(f.id); }
+    var i = loop.indexOf(at); if (i >= 0 && +$("time").value !== i) $("time").value = i;
+  }
+  function advance() {
+    if (!playing) return;
+    var now = performance.now(), whole = loop.length * HOLD, z = loopLevel(); head += Math.min(now - clock, 250); clock = now;
+    if (head > whole + REST) head = 0;
+    for (var i = Math.min(loop.length - 1, Math.floor(head / HOLD)); i >= 0; i--) if (has(frames[loop[i]], z)) { at = loop[i]; break; }
+    draw();
+  }
+  function setLoop() {   // the newest image and the ones before it, over the hours chosen, at an even step
+    var h = +$("span").value, last = frames.length - 1, end = minutes(frames[last].id), next = end;
+    loop = [];
+    for (var i = last; i >= 0; i--) { var m = minutes(frames[i].id); if (end - m > h * 60 + 5) break; if (m <= next + 5) { loop.unshift(i); next = m - STEP[h] * 10; } }
+    var few = loop.length < 2; ["play", "prev", "next", "time", "span"].forEach(function (id) { $(id).disabled = few && (id !== "span" || frames.length < 2); });
+    $("time").max = loop.length - 1; if (loop.indexOf(at) < 0) at = last; $("time").value = loop.indexOf(at);
+  }
+  function play(on) {
+    playing = on; $("play").textContent = on ? "Pause" : "Play"; clock = performance.now();
+    if (on) { timed = true; var i = loop.indexOf(at); head = i === loop.length - 1 ? 0 : i * HOLD; }
+    draw();
+  }
+  function go(i) { if (playing) play(false); timed = true; at = loop[Math.max(0, Math.min(loop.length - 1, i))]; draw(); }
+  $("play").onclick = function () { play(!playing); };
+  $("time").oninput = function () { go(+this.value); };
+  $("prev").onclick = function () { go(loop.indexOf(at) - 1); }; $("next").onclick = function () { go(loop.indexOf(at) + 1); };
+  $("span").onchange = function () { setLoop(); draw(); };
+  $("in").onclick = function () { zoom(2); }; $("out").onclick = function () { zoom(.5); }; $("home").onclick = home;
+  ["s-glm", "s-map", "s-grid", "s-names", "s-basins"].forEach(function (id) { $(id).onchange = draw; });
+  new ResizeObserver(size).observe(box); addEventListener("resize", size); addEventListener("load", size); size();
+  var from = location.hash.slice(1).split(",").map(Number);
+  if (from.length === 3 && from.every(isFinite)) { fitted = false; view = clamp({ x: from[0], y: from[1], s: from[2] * dpr }); }
+
+  function bytes(b) { return Uint8Array.from(atob(b), function (c) { return c.charCodeAt(0); }); }
+  function add(id, bits) { if (!byId.has(id)) byId.set(id, { id: id, bits: bits, glm: null }); return byId.get(id); }
+  function list() {   // every image of the last 48 hours; asked again each minute the page is in view
+    return fetch(ROOT + "frames.json").then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
+      var newest = at === frames.length - 1 && !playing, keep = frames[at], seen = frames[shown];
+      earth = d.earth.map(bytes);
+      var all = d.frames.map(function (f) { return byId.get(f[0]) || add(f[0], earth.concat([bytes(f[2]), bytes(f[3])])); });
+      if (!all.length || (keep && all[all.length - 1].id < frames[frames.length - 1].id)) return;   // an older copy of the list
+      if (all.length === frames.length && all[all.length - 1] === frames[frames.length - 1]) return;
+      frames.forEach(function (f) { if (all.indexOf(f) < 0 && f !== seen) byId.delete(f.id); });
+      frames = all; at = newest || all.indexOf(keep) < 0 ? all.length - 1 : all.indexOf(keep); shown = all.indexOf(seen);
+      setLoop(); draw();
+    }).catch(function () {});
+  }
+  fetch(ROOT + "latest.json").then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
+    var f = d.frames[0]; frames = [add(f.id, f.tiles.map(bytes))]; at = 0;
+    fetch(f.preview).then(function (r) { return r.blob(); }).then(createImageBitmap).then(function (im) { base = { id: f.id, tex: texture(im), used: 0 }; draw(); });
+    draw(); getMap("map0");
+    fetch(ROOT + "map/places.json" + MAP, { cache: "force-cache" }).then(function (r) { return r.json(); }).then(function (p) { places = p; draw(); });
+    list(); setInterval(function () { if (!document.hidden) list(); }, 60000);
+  }).catch(function () { $("when").textContent = "The image could not be loaded. Please try again in a minute."; });
+  if (document.fonts) document.fonts.ready.then(draw);
+})();
+</script>
+<!-- sf:start -->
+<footer class="sf">
+  <div class="sf-in">
+    <p class="sf-disclaimer" role="note">This is not an operationally supported site. It is constantly being updated and improved by AI agents, with little human input. Products do not update in real time, may be delayed or break often, have not been checked for accuracy, and should not be relied on.</p>
+    <div class="sf-group">
+      <p class="sf-h" role="heading" aria-level="2">This site</p>
+      <ul>
+        <li><a href="/">Home</a></li>
+        <li><a href="/topics/">Explainers</a></li>
+        <li><a href="/guides/">Methods</a></li>
+        <li><a href="/stats.html">Visitor stats</a></li>
+      </ul>
+      <p class="sf-cite"><b>Using something from this site?</b> Please credit Shawn Corvec, scorvec.com, with a link to the page, and the data sources it names. <a href="/about.html#cite">How to cite</a></p>
+    </div>
+    <div class="sf-group sf-group--me">
+      <p class="sf-h" role="heading" aria-level="2">Shawn Corvec</p>
+      <ul>
+        <li><a href="/about.html">About</a></li>
+        <li><a href="/research.html">Publications</a></li>
+        <li><a href="https://github.com/scorvec" rel="noopener">GitHub</a></li>
+        <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/" rel="noopener">LinkedIn</a></li>
+        <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en" rel="noopener">Google Scholar</a></li>
+      </ul>
+      <p class="sf-contact">Questions or corrections? Contact me at <a href="mailto:shawn@scorvec.com">shawn@scorvec.com</a></p>
+    </div>
+  </div>
+</footer>
+<!-- sf:end -->
+</body>
+</html>

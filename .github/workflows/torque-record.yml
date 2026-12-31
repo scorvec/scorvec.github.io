@@ -1,0 +1,96 @@
+name: Mountain torque record
+
+# The angular-momentum page's view of each model's mountain torque against ERA5 (aam.html#drag, scripts/aambudget/
+# torque_record.py and torque_record_fig.py): every 00 UTC run of the IFS control, AIFS, GDPS and GFS, by latitude and
+# forecast day, and ERA5's days as they arrive. It follows the drag view's job, which ends after the runs have landed; the
+# cron is its backstop. ~0.4 GB for each new run, from the Google Cloud mirror, HPFX, NOAA's S3 bucket and ARCO-ERA5.
+on:
+  workflow_run:
+    workflows: ["Drag, IFS and GDPS"]
+    types: [completed]
+  schedule:
+    - cron: '50 12 * * *'
+  workflow_dispatch:
+    inputs:
+      most:
+        description: 'Runs to fetch at most, the oldest missing first'
+        default: '4'
+      test:
+        description: 'geps (the same runs of the GEPS control) or start (every model from hour 0 to 48), to an artifact, and nothing else'
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: torque-record${{ inputs.test != '' && '-test' || '' }}
+  cancel-in-progress: false
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+  ECMWF_SOURCES: google
+  ECMWF_MULTISOURCE: "0"
+  ERA5_STORE: /tmp/era5_store   # scratch on the runner, for the modules that name them (scripts/lib/localdirs.py)
+  MJO_CACHE: /tmp/mjo_cache
+  PYTHONUNBUFFERED: '1'
+  RECORD: scripts/mjo/data/reference/mountain_torque_record.npz
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main   # a workflow_run event checks out the default branch as it is now; the others say so too
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Dependencies
+        run: pip install --quiet -r scripts/mjo/requirements-mjo.txt
+      - name: The GEPS control, or the first hours
+        if: inputs.test != ''
+        env:
+          TEST: ${{ inputs.test }}
+        run: python scripts/aambudget/torque_record.py "$TEST" --record "$RECORD" --out /tmp/torque_test.npz
+      - uses: actions/upload-artifact@v7
+        if: inputs.test != ''
+        with:
+          name: torque-test
+          path: /tmp/torque_test.npz
+          retention-days: 30
+      - name: The runs and the ERA5 days it lacks
+        if: inputs.test == ''
+        env:
+          MOST: ${{ inputs.most || '4' }}
+        run: python scripts/aambudget/torque_record.py update --record "$RECORD" --most "$MOST"
+      - name: The charts
+        id: charts
+        if: inputs.test == ''
+        run: |
+          if [ -z "$(git status --porcelain -- "$RECORD")" ]; then echo "nothing new"; exit 0; fi
+          echo "new=true" >> "$GITHUB_OUTPUT"   # the record is kept whatever becomes of the charts
+          python scripts/aambudget/torque_record_fig.py --record "$RECORD" --charts assets/sst/charts/drag \
+            --json assets/sst/data/drag_record.json
+      - name: Commit & push
+        if: ${{ !cancelled() && steps.charts.outputs.new == 'true' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Snapshot the outputs, then commit them on a clean sync of origin/main each attempt (never a rebase).
+          OUT="$RECORD $(ls assets/sst/data/drag_record.json assets/sst/charts/drag/record_*.webp 2>/dev/null || true)"
+          SNAP=$(mktemp -d)
+          tar cf "$SNAP/outs.tar" $OUT
+          for i in 1 2 3 4 5; do
+            if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
+            git reset -q --hard origin/main
+            tar xf "$SNAP/outs.tar"
+            git add $OUT
+            if git diff --staged --quiet; then echo "No changes; skipping commit."; exit 0; fi
+            git commit -q -m "data update: mountain torque record"
+            if timeout 180 git push origin HEAD:main; then echo "Pushed on attempt $i."; exit 0; fi
+            echo "Push $i rejected; resyncing and retrying…"
+            sleep 5
+          done
+          echo "ERROR: could not push after 5 attempts." >&2
+          exit 1

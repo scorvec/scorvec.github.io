@@ -1,0 +1,37 @@
+name: AIFS-SUBS hindcast rain over a box
+
+# One-off study input: the hindcast's daily rain over one box (scripts/aifssubs/rain_box.py), from our own release.
+# Artifact only. Dispatch only.
+on:
+  workflow_dispatch:
+    inputs:
+      box:
+        description: west east south north
+        default: '-84 -66 -6 12'
+
+permissions:
+  contents: read
+
+jobs:
+  box:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aifssubs
+            scripts/gefs
+            scripts/lib
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet -c scripts/constraints.txt numpy pandas scipy numcodecs matplotlib
+      - env:
+          BOX: ${{ inputs.box }}
+        run: python -u scripts/aifssubs/rain_box.py --box $BOX --out rain.npz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: aifs-subs-rain-box
+          path: rain.npz
+          retention-days: 7

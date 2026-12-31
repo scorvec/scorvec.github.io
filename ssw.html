@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sudden Stratospheric Warming (SSW) Forecast &mdash; Polar Vortex Outlook &middot; Shawn Corvec</title>
+<meta name="description" content="Is a sudden stratospheric warming coming in the next 15 days, what kind, and will it reach the surface? Four ensembles to day 15, and GEFS and GEPS for weeks 3 to 5, updated every run.">
+<link rel="canonical" href="https://scorvec.com/ssw.html">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Sudden stratospheric warming (SSW) forecast">
+<meta property="og:description" content="Is a sudden stratospheric warming coming in the next 15 days, what kind, and will it reach the surface? Four ensembles to day 15, and GEFS and GEPS for weeks 3 to 5, updated every run.">
+<meta property="og:url" content="https://scorvec.com/ssw.html">
+<meta property="og:image" content="https://scorvec.com/assets/sst/nh_vortex.webp">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css?v=69c04d87d3">
+<link rel="stylesheet" href="/assets/outlook.css?v=73cb799e1b">
+<link rel="stylesheet" href="/assets/stage.css?v=0b51de9e21">
+<style>
+  /* ssw.html: the sudden-warming summary (scripts/strat/ssw_summary.py -> assets/sst/data/ssw_summary.json), one card at a
+     time on the stage viewer; page rules on top of /assets/outlook.css and /assets/stage.css. */
+  .chart-card a { color: var(--accent); text-decoration: none; border-bottom: 1px solid var(--accent-light); }
+  .chart-card-header p { max-width: 110ch; }
+  .tblwrap { overflow-x: auto; padding: 0 1.4rem 0.6rem; }
+  /* text runs larger and a step heavier than the outlook pages' default */
+  .page-header .eyebrow { font-size: 1.08rem; font-weight: 500; }
+  .chart-card-header p { font-size: 1.22rem; line-height: 1.6; font-weight: 500; color: var(--ink2); }
+  .ss-main :is(.chart-sources, .chart-updated) { font-size: 1rem; }
+  table.rec { border-collapse: collapse; font-size: 1.15rem; margin: 0.4rem 0 0.6rem; font-variant-numeric: tabular-nums; }
+  table.rec th, table.rec td { padding: 0.35rem 0.75rem; border-bottom: 1px solid var(--rule); text-align: right; white-space: nowrap; }
+  table.rec th:first-child, table.rec td:first-child { text-align: left; }
+  table.rec th { font-weight: 600; color: var(--ink); background: #faf9f6; }
+  table.rec td { font-weight: 500; }
+  table.rec td small { display: block; font-size: 1.02rem; color: var(--muted); }
+  /* headers and second lines wrap, so the larger text still fits the card without sideways scrolling */
+  table.rec th, table.rec td small { white-space: normal; }
+  table.rec:not(.check) td:first-child small { white-space: nowrap; }
+  .runs-h { margin: 0.6rem 1.4rem 0; font-weight: 600; font-size: 1.2rem; color: var(--ink); }
+  @media (max-width: 600px) { .runs-h { margin: 0.6rem 0.6rem 0; } }
+  .img-wrap img { max-height: 92vh; width: auto; max-width: 100%; display: block; margin: 0 auto; }
+  .img-wrap a { border: 0; }
+  .hfx-opts { display: flex; flex-wrap: wrap; gap: 0.4rem 1.6rem; padding: 0.4rem 1.4rem 0.7rem; }
+  .hfx-row { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0; }
+  .hfx-opts .seg-label { min-width: 0; }
+  .hfx-wrap iframe { width: 100%; border: 0; display: block; background: #fff; }
+  .hfx-row[hidden] { display: none; }
+  @media (max-width: 600px) { .hfx-opts { padding: 0.4rem 0.6rem 0.6rem; } }
+  @media (max-width: 600px) { .chart-card-header p { font-size: 1.1rem; } .tblwrap { padding: 0 0.6rem 0.6rem; } }
+  /* a share of members is shaded by its size (heat() below): pale for a few, deep red for most; text inside a shaded
+     cell takes the cell's own colour, not the muted grey, which is too faint on the middle shades */
+  table.rec td.shade small { color: inherit; }
+  table.rec td.hot { color: #fff; }
+  /* the precursor index (#card-checklist): the index row first, then the four parts it is the mean of */
+  table.rec.check td:first-child { white-space: normal; }
+  table.rec.check tbody tr:first-child td { font-size: 1.25rem; font-weight: 600; border-bottom: 2px solid var(--edge); }
+  table.rec.check tbody tr:first-child td small { font-size: 0.875rem; font-weight: 400; }
+  /* it always fits its card: the columns share the width and every cell wraps */
+  @media (min-width: 701px) {
+    table.rec.check { width: 100%; table-layout: fixed; }
+    table.rec.check th:first-child { width: 31%; }
+    table.rec.check th:nth-child(2) { width: 18%; }
+    table.rec.check td { white-space: normal; }
+  }
+
+  /* phones: no sideways scrolling - a model's row becomes a card of label: value lines, and the run-by-run grid shrinks
+     to the screen with its headers wrapped */
+  @media (max-width: 700px) {
+    table.rec.cards, table.rec.cards tbody, table.rec.cards tr { display: block; width: 100%; }
+    table.rec.cards thead { display: none; }
+    table.rec.cards tr { border: 1px solid var(--rule); border-radius: 8px; margin: 0 0 0.6rem; padding: 0.25rem 0; }
+    table.rec.cards td { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; border: 0;
+                         padding: 0.28rem 0.7rem; white-space: normal; }
+    table.rec.cards td::before { content: attr(data-label); color: var(--muted); text-align: left; }
+    table.rec.cards td.shade::before { color: inherit; }
+    table.rec.cards td:first-child { font-weight: 600; justify-content: flex-start; gap: 0.5rem; }
+    table.rec.cards td:first-child::before { content: none; }
+    table.rec.cards td:first-child small { display: inline; }
+    table.rec.fit { width: 100%; table-layout: fixed; }
+    table.rec.fit th, table.rec.fit td { white-space: normal; padding: 0.32rem 0.3rem; }
+    table.rec.fit th { font-size: 0.95rem; }
+    table.rec.fit td small { font-size: 0.92rem; }
+
+    table.rec.check td:first-child { flex-direction: column; align-items: flex-start; gap: 0.1rem; }
+    table.rec.check td:first-child small { display: block; }
+  }
+  /* the stage viewer: the rail, the crumb (wide screens) and the picker (phones) name each card, so its own heading is
+     for screen readers only; the card's rows keep their own side padding, and the rail and Methods link read larger */
+  .ss-main .chart-card-header h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .ss-main .stage { padding: 0.2rem 0 0.4rem; }
+  .ss-main .stage > .chart-card > .chart-card-header { border-bottom: 0; padding-bottom: 0.4rem; }
+  .ss-main .about--guide > a { font-size: 1.08rem; }
+  .ss-main > .chart-card-footer { padding: 0.6rem 1.4rem 0.9rem; }
+  .ss-main .ss-credits > summary { font-size: 0.95rem; }
+  .stage > #card-ssw .img-wrap { padding: 0.8rem 1.4rem 0; }
+
+  @media (max-width: 1000px) {
+    .ss-pick-t { font-size: 1.05rem; }
+  }
+</style>
+<script src="/assets/site.js?v=aafab6987c" defer></script>
+<script data-goatcounter="https://scorvec.goatcounter.com/count" async src="https://gc.zgo.at/count.v4.js" integrity="sha384-nRw6qfbWyJha9LhsOtSb2YJDyZdKvvCFh0fJYlkquSFjUxp9FVNugbfy8q1jdxI+" crossorigin="anonymous"></script>
+</head>
+<body>
+
+<!-- sh:start -->
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="sh" id="site-header">
+  <div class="sh-in">
+    <a class="sh-brand" href="/">Shawn Corvec</a>
+    <button class="sh-toggle" type="button" aria-expanded="false" aria-controls="sh-menu">Menu</button>
+    <nav class="sh-nav" id="sh-menu" aria-label="Site">
+      <ul class="sh-list">
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g0">Models</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g0">
+            <div class="sh-col">
+              <div>
+                <h3>Maps</h3>
+                <ul>
+                  <li><a href="/models.html"><span class="sh-t">North America, short range</span><span class="sh-d">HRRR, RRFS and RDPS: radar, snow, storms</span></a></li>
+                  <li><a href="/samerica-models.html"><span class="sh-t">South America, to day 10</span><span class="sh-d">IFS control and GDPS, with soundings</span></a></li>
+                  <li><a href="/ens-anomalies.html"><span class="sh-t">Global ensembles</span><span class="sh-d">Four ensembles: anomalies and regimes</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Verification</h3>
+                <ul>
+                  <li><a href="/verification.html"><span class="sh-t">Model verification</span><span class="sh-d">Scorecards, maps and the database</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g1">Weather patterns</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g1">
+            <div class="sh-col">
+              <div>
+                <h3>The flow aloft</h3>
+                <ul>
+                  <li><a href="/circulation.html#dt"><span class="sh-t">Jet streams and tropopause</span><span class="sh-d">Tropopause, Pacific and subtropical jets, wave trains</span></a></li>
+                  <li><a href="/circulation.html#wcb"><span class="sh-t">Warm conveyor belts</span><span class="sh-d">Heating, PV, and the belts in 50 members</span></a></li>
+                  <li><a href="/circulation.html#telecon15"><span class="sh-t">Teleconnections</span><span class="sh-d">AO, NAO, PNA and more, calibrated</span></a></li>
+                  <li><a href="/aam.html"><span class="sh-t">Earth’s angular momentum and day length</span><span class="sh-d">Day length, momentum budget, mountain torques</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Moisture and rain</h3>
+                <ul>
+                  <li><a href="/ar.html"><span class="sh-t">Atmospheric rivers</span><span class="sh-d">Moisture plumes, landfall and their odds</span></a></li>
+                  <li><a href="/circulation.html#rainfc"><span class="sh-t">Rain forecast, weeks 1–2</span><span class="sh-d">Four ensembles, bias-adjusted, blended</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g2">Tropics</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g2">
+            <div class="sh-col">
+              <div>
+                <h3>ENSO and the MJO</h3>
+                <ul>
+                  <li><a href="/enso.html"><span class="sh-t">El Niño monitor</span><span class="sh-d">ONI, RONI, the subsurface and winds</span></a></li>
+                  <li><a href="/enso-forecasts.html"><span class="sh-t">ENSO forecasts</span><span class="sh-d">Niño-3.4 from five centres</span></a></li>
+                  <li><a href="/mjo.html"><span class="sh-t">MJO forecast</span><span class="sh-d">Four ensembles on one phase diagram</span></a></li>
+                  <li><a href="/tropical-waves.html"><span class="sh-t">Tropical waves</span><span class="sh-d">Kelvin and Rossby waves, now and ahead</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Circulation</h3>
+                <ul>
+                  <li><a href="/circulation.html#walker"><span class="sh-t">Walker and Hadley cells</span><span class="sh-d">The overturning, its outflow and descent</span></a></li>
+                  <li><a href="/circulation.html#mslp"><span class="sh-t">Tropical Pacific weather</span><span class="sh-d">Pressure, wind and simulated satellite, days 1–15</span></a></li>
+                  <li><a href="/circulation.html#troughs"><span class="sh-t">Convergence and monsoon troughs</span><span class="sh-d">Where the low-level wind converges, days 1–15</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g3" aria-current="page">Stratosphere</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g3">
+            <div class="sh-col">
+              <div>
+                <h3>Forecasts</h3>
+                <ul>
+                  <li><a href="/ssw.html" aria-current="page"><span class="sh-t">Polar vortex and SSW outlook</span><span class="sh-d">Sudden-warming odds, every vortex forecast, the season ahead</span></a></li>
+                  <li><a href="/reflection.html"><span class="sh-t">Wave reflection</span><span class="sh-d">The reflection index now, and what followed past events</span></a></li>
+                  <li><a href="/stratosphere.html#z10m/aifssubs//one/1"><span class="sh-t">Every ensemble member</span><span class="sh-d">One member at a time, from 10 hPa to the ground</span></a></li>
+                  <li><a href="/strat-models.html"><span class="sh-t">Stratosphere model maps</span><span class="sh-d">Polar maps at every level, zoomable</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Analyses and history</h3>
+                <ul>
+                  <li><a href="/strat-record.html#qbo"><span class="sh-t">QBO and past winters</span><span class="sh-d">The QBO, every warming since 1980, the circulation</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g4">Long range</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g4">
+            <div class="sh-col">
+              <div>
+                <h3>Extended range</h3>
+                <ul>
+                  <li><a href="/subseasonal.html"><span class="sh-t">GEPS, GEFS and AIFS-SUBS</span><span class="sh-d">Three extended ensembles, one switch, now with AIFS-SUBS</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Months and seasons</h3>
+                <ul>
+                  <li><a href="/seasonal.html"><span class="sh-t">Seasonal model forecasts</span><span class="sh-d">Seven C3S systems, CanSIPS to a year</span></a></li>
+                  <li><a href="/monthly-outlook.html"><span class="sh-t">Claude's long-range forecast</span><span class="sh-d">An experiment: seven months ahead</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g5">Observations</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g5">
+            <div class="sh-col">
+              <div>
+                <h3>Now</h3>
+                <ul>
+                  <li><a href="/satellite.html"><span class="sh-t">Satellite imagery</span><span class="sh-d">Infrared, the Pacific and South America</span></a></li>
+                  <li><a href="/goes.html"><span class="sh-t">GOES-East in true colour</span><span class="sh-d">Full disc and lightning, zoom to 0.5 km</span></a></li>
+                  <li><a href="/skewt/"><span class="sh-t">Sounding explorer</span><span class="sh-d">Radiosondes worldwide, live</span></a></li>
+                  <li><a href="/skewt/gaps.html"><span class="sh-t">US weather balloon launches</span><span class="sh-d">Made and missed, every site since 1958</span></a></li>
+                  <li><a href="/asos5.html"><span class="sh-t">Five-minute airport observations</span><span class="sh-d">22 major US airports, live</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Against normal</h3>
+                <ul>
+                  <li><a href="/records.html"><span class="sh-t">Global temperature records</span><span class="sh-d">Yesterday's, and today's so far</span></a></li>
+                  <li><a href="/snow.html"><span class="sh-t">Snow cover and depth</span><span class="sh-d">IMS, ERA5 and SNODAS, against normal</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g6">Aviation</button>
+          <div class="sh-menu sh-menu--cols sh-menu--one" id="sh-g6">
+            <div class="sh-col">
+              <div>
+                <h3>Hazards</h3>
+                <ul>
+                  <li><a href="/aviation.html"><span class="sh-t">Aviation hazards</span><span class="sh-d">Turbulence, icing, ceilings, visibility, wind shear</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g7">Climate</button>
+          <div class="sh-menu sh-menu--cols sh-menu--one" id="sh-g7">
+            <div class="sh-col">
+              <div>
+                <h3>Long-term change</h3>
+                <ul>
+                  <li><a href="/cloud-albedo.html"><span class="sh-t">Cloud cover and albedo</span><span class="sh-d">The planet's reflectivity since 2000</span></a></li>
+                  <li><a href="/climate.html"><span class="sh-t">US climate trends</span><span class="sh-d">Every county and month since 1895</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g8">Studies</button>
+          <div class="sh-menu sh-menu--cols sh-menu--one" id="sh-g8">
+            <div class="sh-col">
+              <div>
+                <h3>Studies</h3>
+                <ul>
+                  <li><a href="/enso.html#imp_reg"><span class="sh-t">ENSO impacts on the Americas</span><span class="sh-d">CMIP6 and the observed record</span></a></li>
+                  <li><a href="/mjo.html#mi"><span class="sh-t">MJO impacts</span><span class="sh-d">Each phase, season by season</span></a></li>
+                  <li><a href="/aifs-aam-budget.html"><span class="sh-t">AI models and conservation laws</span><span class="sh-d">Does the AIFS keep the budgets?</span></a></li>
+                  <li><a href="/momentum-budget.html"><span class="sh-t">The momentum budget explained</span><span class="sh-d">Every term, and how models get it</span></a></li>
+                  <li><a href="/torque-enso.html"><span class="sh-t">El Niño and angular momentum</span><span class="sh-d">Why the atmosphere spins up</span></a></li>
+                  <li><a href="/ersst-oisst.html"><span class="sh-t">Two ocean records, one El Niño</span><span class="sh-d">Why OISST and ERSST disagree in 2026</span></a></li>
+                  <li><a href="/solar-strat.html"><span class="sh-t">The solar cycle and the stratosphere</span><span class="sh-d">Three proposed routes, each tested</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu sh-item--me">
+          <button class="sh-link sh-menubtn sh-me" type="button" aria-expanded="false" aria-controls="sh-me">About</button>
+          <div class="sh-menu sh-menu--list sh-menu--me" id="sh-me">
+            <ul>
+              <li><a href="/about.html">About me</a></li>
+              <li><a href="/research.html">Publications</a></li>
+              <li><a href="/topics/">Explainers</a></li>
+              <li><a href="/guides/">Methods</a></li>
+              <li class="sh-me-ext"><a href="https://github.com/scorvec">GitHub</a></li>
+              <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en">Google Scholar</a></li>
+              <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/">LinkedIn</a></li>
+            </ul>
+          </div>
+        </li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<!-- sh:end -->
+
+<main id="main">
+  <div class="page-header">
+    <p class="eyebrow">Days 1&ndash;15 from AIFS-ENS, IFS-ENS, GEFS and GEPS</p>
+    <h1>Sudden stratospheric warming outlook</h1>
+    <p class="sub" id="lede" data-now="ssw"></p>
+    <div class="chips">
+      <div class="chip" id="c_ext" hidden><div class="l" data-k="c_ext_l">SSW, days 1&ndash;46</div><div class="v" data-k="c_ext">&ndash;</div><div class="s" data-k="c_ext_s">of AIFS-SUBS members</div></div>
+      <div class="chip"><div class="l">SSW, days 1&ndash;15</div><div class="v" data-k="c_ssw">&ndash;</div><div class="s" data-k="c_ssw_s">of members</div></div>
+      <div class="chip" id="c_vx" hidden><div class="l" data-k="c_vx_l">vortex, days 11&ndash;15</div><div class="v" data-k="c_vx">&ndash;</div><div class="s" data-k="c_vx_s">wind at 60&deg;N, 10&nbsp;hPa</div></div>
+
+      <div class="chip"><div class="l">wave driving</div><div class="v" data-k="c_wave">&ndash;</div><div class="s" data-k="c_wave_s">100&nbsp;hPa heat flux</div></div>
+      <div class="chip"><div class="l">direction</div><div class="v" data-k="c_dir">&ndash;</div><div class="s" data-k="c_dir_s">polar-cap height</div></div>
+      <div class="chip" id="c_sfcw" hidden><div class="l" data-k="c_sfc_l">Arctic height, days 15&ndash;28</div><div class="v" data-k="c_sfc">&ndash;</div><div class="s" data-k="c_sfc_s">500&nbsp;hPa against normal</div></div>
+    </div>
+  </div>
+
+  <!-- one card at a time on the shared stage viewer (assets/stage.js); the cards below mount whole -->
+  <div class="ss-layout">
+    <aside class="ss-rail" id="rail" aria-label="Sections"></aside>
+    <section class="ss-main">
+      <div class="crumb"><div class="path" id="crumb"></div>
+        <div class="nav"><button type="button" id="prevBtn" title="previous (←)">&larr; prev</button><button type="button" id="nextBtn" title="next (→)">next &rarr;</button></div></div>
+      <div class="opts"><div class="controls" id="opts-a"></div><div class="controls" id="opts-b"></div><div class="controls" id="opts-c"></div></div>
+      <div class="stage" id="stage"></div>
+      <p class="cap" id="cap"></p>
+      <div id="about"></div>
+      <div class="chart-card-footer">
+        <span class="chart-sources">Data: ECMWF open data (CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; NOAA GEFS (AWS Open Data) &middot; ECCC GEPS (MSC Datamart, ECCC Data Servers End-use Licence) &middot; ERA5 (Copernicus Climate Change Service) &middot; MERRA-2 (NASA GMAO) &middot; CMIP6 (Pangeo)</span>
+        <span class="chart-updated"><span data-k="stamp">&ndash;</span></span>
+      </div>
+    </section>
+  </div>
+  <div class="lightbox" id="lightbox"><img alt=""></div>
+  <div class="dom-holder">
+    <section class="chart-card" id="card-ssw">
+      <div class="chart-card-header"><h2>Is a sudden warming forecast?</h2></div>
+      <div class="hfx-opts">
+        <span class="hfx-row"><span class="seg-label" id="vtxShowL">Show</span><span class="pills" id="vtxShow" role="group" aria-labelledby="vtxShowL"></span></span>
+        <span class="hfx-row" id="vtxModelRow"><span class="seg-label" id="vtxModelL">Model</span><span class="pills" id="vtxModel" role="group" aria-labelledby="vtxModelL"></span></span>
+      </div>
+      <div class="img-wrap hfx-wrap" id="vtxWrap"><div><img src="/assets/sst/ssw_chance.webp" alt="Chance of a sudden warming by date, every ensemble against past winters" loading="lazy"></div></div>
+      <div class="tblwrap"><table class="rec" id="t_ssw"></table></div>
+      <p class="runs-h">Run by run: members easterly at 10&nbsp;hPa in each ensemble&rsquo;s last runs, and those meeting the WMO definition</p>
+      <div class="tblwrap"><table class="rec" id="t_runs"></table></div>
+      <p class="runs-h">The vortex against normal</p>
+      <div class="tblwrap"><table class="rec" id="t_vx"></table></div>
+    </section>
+
+    <section class="chart-card" id="card-checklist" hidden>
+      <div class="chart-card-header"><h2>Sudden-warming precursor index</h2></div>
+      <div class="tblwrap"><table class="rec check" id="t_check"></table></div>
+    </section>
+
+    <section class="chart-card" id="card-kind">
+      <div class="chart-card-header"><h2>What kind of event</h2></div>
+      <div class="hfx-opts">
+        <span class="hfx-row"><span class="seg-label" id="hfxShowL">Show</span><span class="pills" id="hfxShow" role="group" aria-labelledby="hfxShowL"></span></span>
+        <span class="hfx-row" id="hfxModelRow"><span class="seg-label" id="hfxModelL">Model</span><span class="pills" id="hfxModel" role="group" aria-labelledby="hfxModelL"></span></span>
+      </div>
+      <div class="img-wrap hfx-wrap" id="hfxWrap"><a href="/stratosphere.html#heatflux"><img src="/assets/sst/heatflux100_nh.webp" alt="100 hPa eddy heat flux, AIFS-ENS, days 1-15" loading="lazy"></a></div>
+      <div class="tblwrap"><table class="rec" id="t_wave"></table></div>
+      <div class="tblwrap"><table class="rec" id="t_dir"></table></div>
+    </section>
+
+    <section class="chart-card" id="card-surface">
+      <div class="chart-card-header"><h2>Will it reach the troposphere?</h2></div>
+      <div class="hfx-opts">
+        <span class="hfx-row"><span class="seg-label" id="sfxShowL">Show</span><span class="pills" id="sfxShow" role="group" aria-labelledby="sfxShowL"></span></span>
+        <span class="hfx-row" id="sfxModelRow"><span class="seg-label" id="sfxModelL">Model</span><span class="pills" id="sfxModel" role="group" aria-labelledby="sfxModelL"></span></span>
+      </div>
+      <div class="img-wrap hfx-wrap" id="sfxWrap"><div><img src="/assets/sst/cap_forecast.webp" alt="Polar-cap height from 10 to 925 hPa, extended runs" loading="lazy"></div></div>
+      <div class="tblwrap"><table class="rec" id="t_sfc"></table></div>
+    </section>
+
+  </div>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var M = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function md(iso) { if (!iso) return "–"; var d = new Date(iso.slice(0, 10) + "T00:00:00Z"); return d.getUTCDate() + " " + M[d.getUTCMonth()]; }
+  function span(a, b) { var x = md(a), y = md(b); return x.split(" ")[1] === y.split(" ")[1] ? x.split(" ")[0] + "–" + y : x + "–" + y; }
+  function pct(x) { return x == null ? "–" : Math.round(100 * x) + "\u00A0%"; }
+  function sg(x, n) { var a = x == null ? null : Math.abs(x).toFixed(n == null ? 1 : n); return a == null ? "–" : (+a === 0 ? "" : x >= 0 ? "+" : "−") + a; }
+  function set(k, t) { document.querySelectorAll('[data-k="' + k + '"]').forEach(function (e) { e.textContent = t; }); }
+  // a share of members (0-1) as a shaded cell, in seven steps from near-white to deep red (ColorBrewer Reds); the two
+  // darkest carry white text, the rest the page's ink (each pair at least 4.5:1)
+  var HEAT = [[0.1, "#fff5f0"], [0.25, "#fee0d2"], [0.4, "#fcbba1"], [0.55, "#fc9272"], [0.7, "#fb6a4a"], [0.85, "#de2d26"], [1.01, "#a50f15"]];
+  function heat(x) { return { h: pct(x), v: x }; }
+  function cellHtml(c, label) {
+    var o = c !== null && typeof c === "object" ? c : { h: c }, at = "";
+    if (o.v != null) {
+      var k = 0; while (k < HEAT.length - 1 && o.v >= HEAT[k][0]) k++;
+      at = ' class="' + (k >= 5 ? "shade hot" : "shade") + '" style="background: ' + HEAT[k][1] + '"';
+    }
+    return "<td data-label=\"" + label.replace(/"/g, "&quot;") + "\"" + at + ">" + o.h + "</td>";
+  }
+  // rows of one model each become cards on a phone; the run-by-run grid (first column "run") shrinks to fit instead
+  function table(id, head, rows) {
+    var h = "<thead><tr>" + head.map(function (c) { return "<th>" + c + "</th>"; }).join("") + "</tr></thead><tbody>";
+    rows.forEach(function (r) { h += "<tr>" + r.map(function (c, i) { return cellHtml(c, head[i]); }).join("") + "</tr>"; });
+    var t = document.getElementById(id);
+    t.classList.add(head[0] === "run" ? "fit" : "cards");
+    t.innerHTML = h + "</tbody>";
+  }
+  function who(name, init) { return name + (init ? "<small>" + init.slice(8, 10).replace(/^0/, "") + " " + M[+init.slice(5, 7) - 1] + " " + init.slice(11) + "</small>" : ""); }
+  function mean(a) { return a.reduce(function (s, x) { return s + x; }, 0) / a.length; }
+
+  fetch("assets/sst/data/ssw_summary.json", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw r.status; return r.json(); }).then(function (j) {
+    var N = j.names, S = j.ssw, W = j.waves, D = j.descent, F = j.surface, X = j.reference;
+    var ens = ["aifs", "ifs", "gefs", "geps"];
+
+    // sudden warming
+    var share = S.share_mean;
+    var sswWord = share == null ? "–" : share < 0.05 ? "No sudden warming" : share < 0.3 ? "A sudden warming in a minority of members"
+      : share < 0.6 ? "A sudden warming is possible" : "A sudden warming is likely";
+    set("c_ssw", pct(share)); set("c_ssw_s", "of members, four ensembles" + (j.ssw_season ? "" : "; outside Nov–Mar"));
+    var ext = S.extended;
+    if (ext) {
+      document.getElementById("c_ext").hidden = false;
+      set("c_ext_l", "SSW by " + md(ext.window[1])); set("c_ext", pct(ext.share));
+      set("c_ext_s", "of " + ext.members + " AIFS-SUBS members; usual " + ext.base_rate.with_onset + " winters in " + ext.base_rate.winters);
+    }
+    var shown = ens.filter(function (m) { return S.models[m]; });
+    table("t_ssw", ["model", "members", "easterly at 10\u00A0hPa", "and the pole warmer (WMO)", "lowest u, mean (m/s)", "lowest u, 10th pct"],
+      shown.map(function (m) {
+        var v = S.models[m];
+        return [who(N[m], v.init), v.members, heat(v.share), heat(v.wmo), sg(v.u10_min_mean), sg(v.u10_min_p10)];
+      }));
+
+    // run by run: each ensemble's chance in its last runs, its WMO share beside it
+    var have = ens.filter(function (m) { return S.models[m] && S.models[m].runs; }), starts = {};
+    have.forEach(function (m) { S.models[m].runs.forEach(function (r) { starts[r[0]] = 1; }); });
+    var last = Object.keys(starts).sort().slice(-6).reverse();
+    function runCell(m, t) {
+      var r = S.models[m].runs.filter(function (x) { return x[0] === t; })[0];
+      return r ? { h: pct(r[1]) + (r[2] == null ? "" : " <small>WMO " + pct(r[2]) + "</small>"), v: r[1] } : "–";
+    }
+    table("t_runs", ["run"].concat(have.map(function (m) { return N[m]; })),
+      last.map(function (t) { return [md(t) + " " + t.slice(11) + "Z"].concat(have.map(function (m) { return runCell(m, t); })); }));
+
+    // the vortex over days 11-15: every member's mean wind against the same days in the MERRA-2 winters
+    var V = j.strength, vm = V ? ens.filter(function (m) { return V.models[m]; }) : [], vdays = null;
+    if (vm.length) {
+      var v0 = V.models[vm[0]];
+      vdays = span(v0.days[0], v0.days[1]);
+      document.getElementById("c_vx").hidden = false;
+      set("c_vx_l", "vortex, " + vdays);
+      set("c_vx", { stronger: "Stronger", weaker: "Weaker", normal: "Near normal" }[V.verdict]);
+      set("c_vx_s", sg(V.anom_mean, 0) + "\u00A0m/s at 60°N, 10\u00A0hPa, all ensembles’ mean");
+      table("t_vx", ["model", "members’ mean (m/s)", "normal (m/s)", "members above normal", "in MERRA-2’s strongest tenth", "in its weakest tenth"],
+        vm.map(function (m) {
+          var v = V.models[m];
+          return [who(N[m], v.init), v.mean.toFixed(1), v.normal.toFixed(1),
+            v.p < 0.05 ? pct(v.above) + "<small>sign test p " + (v.p < 0.001 ? "< 0.001" : v.p.toFixed(3)) + "</small>" : "n.s.",
+            pct(v.top10), pct(v.bottom10)];
+        }));
+    }
+
+    // the precursor index: the four things the 15 days before past warmings had, each ensemble's median member over
+    // the same days before its own reversal (or its days 1-15), in sd of the record's quiet windows, and their mean.
+    // Shown only while the index's own test on the record passes.
+    var K = j.checklist, KR = K && K.reference, KI = KR && KR.index;
+    if (KI && KI.passes) {
+      document.getElementById("card-checklist").hidden = false;
+      var km = ens.filter(function (m) { return K.models[m]; });
+      var PART = {
+        source: ["Waves pumped up from below", "wave 1 at 500 hPa, 55–65°N"],
+        tilt: ["Tilting west with height", "the wave-1 ridge at 100 hPa west of the one at 500 hPa"],
+        flux: ["Heat flux up into the vortex", "100 hPa, 45–75°N"],
+        upward: ["Heat flux stays upward", "the lowest daily 100 hPa heat flux"]
+      };
+      // a value in sd on the page's red scale, a step deeper at each level the index's test keeps (none below the first)
+      var LV = KI.levels.map(function (l) { return l.level; }), SHADE = [0.2, 0.35, 0.6, 0.9];
+      function warm(z, h) {
+        var n = z == null ? 0 : LV.filter(function (l) { return z >= l; }).length;
+        return n ? { h: h, v: SHADE[Math.min(n, SHADE.length) - 1] } : h;
+      }
+      var rows = [["<b>Precursor index</b><small>mean of the four parts; %: winter windows it is above</small>",
+        sg(KI.onset_median, 2)].concat(km.map(function (m) {
+          var x = K.models[m];
+          return x.index == null ? "–<small>run too short</small>" : warm(x.index, sg(x.index, 2) + "<small>above " + pct(x.pct) + "</small>");
+        }))];
+      Object.keys(PART).forEach(function (k) {
+        rows.push(["<b>" + PART[k][0] + "</b><small>" + PART[k][1] + "</small>", sg(KI.parts[k].onset_median, 2)].concat(km.map(function (m) {
+          var x = K.models[m], it = x.items[k];
+          if (!it || it.value == null) return "–<small>not in this run</small>";
+          return warm(x.parts && x.parts[k], x.parts ? sg(x.parts[k], 2) : "–");
+        })));
+      });
+      table("t_check", ["standard deviations from a quiet winter stretch", "median of " + KI.onsets + " past warmings"].concat(km.map(function (m) { return N[m]; })), rows);
+    }
+
+    // what kind
+    var w2 = W.wave2_share_mean, kind = W.kind, dk = D.kind;
+    set("c_wave", kind === "wave-2" ? "Wave-2" : kind === "wave-1" ? "Wave-1" : kind === "mixed" ? "Mixed" : "–");
+    set("c_wave_s", w2 == null ? "100\u00A0hPa heat flux" : pct(w2) + " wave-2 of waves 1–2");
+    var cross = ens.map(function (m) { return D.models[m] && D.models[m].cross100; }).filter(Boolean).sort();
+    var dates = cross.length ? md(cross[0]) + (cross.length > 1 && cross[cross.length - 1] !== cross[0] ? "–" + md(cross[cross.length - 1]) : "") : null;
+    var dnow = dk !== "none" && D.now !== false;   // a crossing before the forecast is the last weakening, not this one
+    set("c_dir", !dnow ? "No weakening" : dk === "bottom-up" ? "Bottom-up" : "Top-down");
+    set("c_dir_s", dnow ? "100\u00A0hPa at +1\u00A0sd " + dates : dates ? "the last, " + dk + ", reached 100\u00A0hPa " + dates : "100\u00A0hPa cap below +1\u00A0sd");
+    table("t_wave", ["model", "wave-2 share", "peak flux (sd)", "peak day", "lowest flux (K\u00A0m/s)"],
+      ens.filter(function (m) { return W.models[m]; }).map(function (m) {
+        var v = W.models[m]; return [who(N[m], v.init), pct(v.wave2_share), sg(v.z_peak), "day " + v.z_peak_day, sg(v.flux_min)];
+      }));
+    // the crossings: one row per model while they differ; when every model has the same (they lie in the analyses)
+    // the direction card says it and the table is left out (each model's day-15 cap is on the surface view)
+    var dm = ["aifs", "ifs", "hres", "gefs", "geps"].filter(function (m) { return D.models[m]; });
+    var dkey = function (m) { var v = D.models[m]; return [v.cross100, v.cross10, v.kind].join("|"); };
+    var same = dm.every(function (m) { return dkey(m) === dkey(dm[0]); });
+    document.getElementById("t_dir").parentNode.hidden = same;
+    if (!same) table("t_dir", ["model", "100\u00A0hPa at +1\u00A0sd", "10\u00A0hPa at +1\u00A0sd", "direction", "100\u00A0hPa cap, day 15 (sd)"],
+      dm.map(function (m) {
+        var v = D.models[m]; return [who(N[m], v.init), v.cross100 ? md(v.cross100) : "–", v.cross10 ? md(v.cross10) : "–", v.kind === "none" ? "no weakening" : v.kind, sg(v.cap100_day15)];
+      }));
+
+    // the troposphere: the polar cap's height in the extended runs, AIFS-SUBS's days 15-28 at 500 hPa in the card
+    function height(x) { return sg(x, 0) + "\u00A0m"; }
+    var ext5 = ["aifssubs", "gefs", "geps"].filter(function (m) { return F.models[m] && F.models[m].windows; });
+    var late = F.models.aifssubs && (F.models.aifssubs.windows || [])[1];
+    if (late) {
+      var l5 = late.levels["500"];
+      document.getElementById("c_sfcw").hidden = false;
+      set("c_sfc_l", "Arctic height, " + span(late.dates[0], late.dates[1])); set("c_sfc", height(l5.mean));
+      set("c_sfc_s", "500\u00A0hPa against normal; above in " + pct(l5.above) + " of AIFS-SUBS members");
+    }
+    var spans = [[8, 14], [15, 28], [29, 42]];
+    table("t_sfc", ["500\u00A0hPa height, mean and members above normal"].concat(spans.map(function (d) { return "days " + d[0] + "–" + d[1]; })),
+      ext5.map(function (m) {
+        var v = F.models[m];
+        return [who(v.name, v.init)].concat(spans.map(function (d, i) { var w = v.windows[i]; return w ? height(w.levels["500"].mean) + " <small>" + pct(w.levels["500"].above) + "</small>" : "–"; }));
+      }));
+
+    var lede = document.getElementById("lede");   // the page arrives with its dated first sentences (scripts/site/now_lines.py)
+    lede.textContent = (lede.textContent || sswWord + " in the next 15 days.") + " "
+      + (V && vdays && V.verdict !== "normal" ? "The vortex is " + V.verdict + " than normal over " + vdays + ". " : "")
+      + (dnow ? "A " + (kind || "") + ", " + dk + " weakening" + ". " : "");
+    set("stamp", "newest run " + j.newest_init + " · built " + j.built);
+
+  }).catch(function () { var l = document.getElementById("lede"); l.textContent = l.textContent || "The summary did not load."; });
+})();
+</script>
+<script>
+// a view's charts behind two rows of buttons: what to show, then the models that have it. A show is
+// [id, label, models, kind ("img" | "frame"), path(model), hub view(model) (none: the chart is shown here alone), aspect ratio of a frame]
+(function () {
+  var NAME = { aifs: "AIFS-ENS", ifs: "IFS-ENS", gefs: "GEFS", geps: "GEPS", aifssubs: "AIFS-SUBS", all: "Days 1–15, four ensembles" }, FOUR = ["aifs", "ifs", "gefs", "geps"];
+  function loop(r, regions) { return "/sst_anim.html?embed=1&manifest=" + r + "_manifest.json&region=" + r + (regions ? "&regions=" + r + "&start=0" : ""); }
+  function charts(pre, shows) {
+    var sel = { s: shows[0][0], m: null }, wrap = document.getElementById(pre + "Wrap");
+    function pills(host, items, key) {
+      host.innerHTML = "";
+      items.forEach(function (it) {
+        var b = document.createElement("button"); b.type = "button"; b.textContent = it[1]; b.setAttribute("aria-pressed", String(sel[key] === it[0]));
+        b.onclick = function () { sel[key] = it[0]; draw(); };
+        host.appendChild(b);
+      });
+    }
+    function draw() {
+      var sh = shows.filter(function (q) { return q[0] === sel.s; })[0], ms = sh[2] || [];
+      if (ms.indexOf(sel.m) < 0) sel.m = ms[0] || null;
+      pills(document.getElementById(pre + "Show"), shows, "s");
+      document.getElementById(pre + "ModelRow").hidden = ms.length < 2;
+      pills(document.getElementById(pre + "Model"), ms.map(function (m) { return [m, NAME[m]]; }), "m");
+      var alt = sh[1] + (sel.m ? ", " + NAME[sel.m] : ""), el;
+      if (sh[3] === "frame") { el = document.createElement("iframe"); el.title = alt; el.src = sh[4](sel.m); el.style.aspectRatio = sh[6]; }
+      else {
+        el = document.createElement(sh[5] ? "a" : "div"); if (sh[5]) el.href = "/stratosphere.html#" + sh[5](sel.m);
+        var img = document.createElement("img"); img.alt = alt; img.src = sh[4](sel.m) + "?v=" + new Date().toISOString().slice(0, 13); el.appendChild(img);
+      }
+      wrap.innerHTML = ""; wrap.appendChild(el);
+    }
+    document.getElementById(pre + "Show").hidden = shows.length < 2;
+    draw();
+  }
+  charts("vtx", [
+    ["chance", "Chance by date", null, "img", function () { return "/assets/sst/ssw_chance.webp"; }],
+    ["members", "Model by model", FOUR, "img", function (m) { return "/assets/sst/vortex_members_" + m + ".webp"; }, function (m) { return "vortex/members/" + m; }],
+    ["ext", "Extended range", ["aifssubs", "gefs", "geps"], "img", function (m) { return "/assets/" + m + "/" + (m === "geps" ? "" : m + "_") + "strat_nh_series.webp"; }, function (m) { return "vortex35/" + m + "/nh"; }],
+    ["runs", "Run to run", ["aifssubs", "all"], "img", function (m) { return m === "all" ? "/assets/sst/nh_vortex_runs.webp" : "/assets/sst/runs/vortex_" + m + ".webp"; }, function (m) { return m === "all" ? "vortex/runs" : "vortex35/" + m + "/nh/runs"; }],
+    ["temp", "Temperature", null, "img", function () { return "/assets/sst/nh_vortex_temp.webp"; }, function () { return "vortex/temp"; }]]);
+  charts("hfx", [
+    ["now", "Days 1–15", FOUR, "img", function (m) { return "/assets/sst/" + (m === "aifs" ? "" : m + "_") + "heatflux100_nh.webp"; }, function (m) { return "heatflux/nh/" + m; }],
+    ["map", "Maps every 12 h", FOUR, "frame", function (m) { return loop("heatflux_map_" + m, true); }, null, "880/935"],
+    ["runs", "Run to run", FOUR, "img", function (m) { return "/assets/sst/runs/heatflux_" + m + ".webp"; }, function (m) { return "heatflux/nh/" + m + "/runs"; }],
+    ["ext", "Extended range", ["aifssubs", "gefs", "geps"], "img", function (m) { return "/assets/" + m + "/" + m + "_heatflux100_nh.webp"; }, function (m) { return "heatflux35/nh/" + m; }]]);
+  charts("sfx", [
+    ["forecast", "Forecast", null, "img", function () { return "/assets/sst/cap_forecast.webp"; }],
+    ["members", "Member by member", null, "img", function () { return "/assets/sst/cap_members.webp"; }],
+    ["odds", "Odds of an Arctic high", null, "img", function () { return "/assets/sst/cap_odds.webp"; }],
+    ["after", "After past warmings", null, "img", function () { return "/assets/sst/cap_after.webp"; }],
+    ["mass", "Air over the pole", null, "img", function () { return "/assets/sst/cap_mass.webp"; }],
+    ["reach", "How far down", ["aifs", "ifs"], "img", function (m) { return "/assets/sst/dwatch_reach_" + m + ".webp"; }, function (m) { return "dwatch/reach/" + m; }],
+    ["ring", "Where it reaches", FOUR, "img", function (m) { return "/assets/sst/dwatch_ring_" + m + ".webp"; }, function (m) { return "dwatch/ring/" + m; }],
+    ["column", "Descent over the cap", ["ifs", "gefs"], "img", function (m) { return "/assets/sst/descent_" + m + ".webp"; }, function (m) { return "pdescent/column/" + m; }]]);
+})();
+</script>
+<script src="/assets/strat_nav.js?v=aa02eb88ae"></script>
+<script>
+// the views of the stage (assets/stage.js): the stratosphere pages' one list (assets/strat_nav.js), each of this
+// page's entries mounting the card card-<id>
+(function () {
+  // [id, gated: the card's script shows it once its data is here]
+  var VIEWS = [["ssw", false], ["checklist", true], ["kind", false], ["surface", false]];
+  var groups = STRAT_NAV.groups("outlook"), products = {};
+  groups.forEach(function (g) { g.items.forEach(function (p) { (p[4] ? p[4].items : []).forEach(function (m) {
+    var v = VIEWS.filter(function (q) { return q[0] === m[0]; })[0];
+    if (v) products[v[0]] = { label: p[1] + " " + m[1], dom: function () { return "card-" + v[0]; }, gated: !!v[1], about: "about-" + v[0] };
+  }); }); });
+  window.STAGE = { guide: "/guides/ssw.html", groups: groups, oneList: true, many: 4, products: products, aliases: { vortex: "ssw", clock: "surface", weeks35: "ssw" } };  // clock, weeks35: views retired 2026-12, their old links land here
+})();
+</script>
+<script src="/assets/stage.js?v=dfcfb7be54" defer></script>
+
+<!-- sf:start -->
+<footer class="sf">
+  <div class="sf-in">
+    <p class="sf-disclaimer" role="note">This is not an operationally supported site. It is constantly being updated and improved by AI agents, with little human input. Products do not update in real time, may be delayed or break often, have not been checked for accuracy, and should not be relied on.</p>
+    <div class="sf-group">
+      <p class="sf-h" role="heading" aria-level="2">This site</p>
+      <ul>
+        <li><a href="/">Home</a></li>
+        <li><a href="/topics/">Explainers</a></li>
+        <li><a href="/guides/">Methods</a></li>
+        <li><a href="/stats.html">Visitor stats</a></li>
+      </ul>
+      <p class="sf-cite"><b>Using something from this site?</b> Please credit Shawn Corvec, scorvec.com, with a link to the page, and the data sources it names. <a href="/about.html#cite">How to cite</a></p>
+    </div>
+    <div class="sf-group sf-group--me">
+      <p class="sf-h" role="heading" aria-level="2">Shawn Corvec</p>
+      <ul>
+        <li><a href="/about.html">About</a></li>
+        <li><a href="/research.html">Publications</a></li>
+        <li><a href="https://github.com/scorvec" rel="noopener">GitHub</a></li>
+        <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/" rel="noopener">LinkedIn</a></li>
+        <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en" rel="noopener">Google Scholar</a></li>
+      </ul>
+      <p class="sf-contact">Questions or corrections? Contact me at <a href="mailto:shawn@scorvec.com">shawn@scorvec.com</a></p>
+    </div>
+  </div>
+</footer>
+<!-- sf:end -->
+</body>
+</html>

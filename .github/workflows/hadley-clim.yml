@@ -1,0 +1,99 @@
+name: Hadley and Walker climatologies (ERA5 1991-2020 at 00 UTC)
+
+# Builder of the ERA5 1991-2020 00 UTC references in scripts/mjo/data/reference: hadley_clim.nc (the metrics of each
+# day's centred 7-day-mean zonal-mean v) and mmsf_clim_coeffs.nc (the harmonic Psi the maps subtract), both
+# scripts/mjo/src/build_hadley_clim.py from the daily zonal-mean v kept in release hadley-history-v1
+# (hadley-history.yml), and walker_clim_coeffs.nc (build_walker_clim.py, from WeatherBench2: 1.5 deg, anonymous GCS).
+# The commit job commits what was built. After the Hadley files change, the cells' other references follow from the
+# same history: hadley-events.yml, hadley-djf.yml, then overturn.yml with rebuild_frames.
+on:
+  workflow_dispatch:
+    inputs:
+      cells:
+        description: the climatologies to build
+        type: choice
+        options: [both, hadley, walker]
+        default: both
+
+permissions:
+  contents: write
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+  MJO_CACHE: /tmp/mjo_cache     # the builders' download cache (scripts/lib/localdirs.py); scratch on the runner
+
+jobs:
+  build:
+    if: ${{ inputs.cells != 'walker' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Install Python dependencies
+        run: |
+          pip install -r scripts/mjo/requirements-mjo.txt
+      - name: Daily zonal-mean v (release hadley-history-v1)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download hadley-history-v1 -R "$GITHUB_REPOSITORY" -p 'vbar_*.npz' -D parts
+      - name: Climatologies
+        run: python scripts/mjo/src/build_hadley_clim.py build parts/*.npz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: hadclim-out
+          path: |
+            scripts/mjo/data/reference/hadley_clim.nc
+            scripts/mjo/data/reference/mmsf_clim_coeffs.nc
+          retention-days: 5
+
+  walker:
+    if: ${{ inputs.cells != 'hadley' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Install Python dependencies
+        run: |
+          pip install -r scripts/mjo/requirements-mjo.txt
+      - name: Walker climatology
+        run: python scripts/mjo/src/build_walker_clim.py --stride 5
+      - uses: actions/upload-artifact@v7
+        with:
+          name: walkerclim-out
+          path: scripts/mjo/data/reference/walker_clim_coeffs.nc
+          retention-days: 5
+
+  commit:
+    needs: [build, walker]
+    if: ${{ !cancelled() && (needs.build.result == 'success' || needs.walker.result == 'success') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: '*clim-out'
+          path: new
+          merge-multiple: true
+      - name: Commit & push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          R=scripts/mjo/data/reference
+          for i in 1 2 3 4 5; do
+            if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
+            git reset --hard origin/main
+            cp new/*.nc "$R/"
+            git add "$R/hadley_clim.nc" "$R/mmsf_clim_coeffs.nc" "$R/walker_clim_coeffs.nc"
+            if git diff --staged --quiet; then echo "No changes; skipping commit."; exit 0; fi
+            git commit -m "Hadley and Walker climatologies: ERA5 1991-2020 at 00 UTC"
+            if timeout 180 git push; then echo "Pushed on attempt $i."; exit 0; fi
+            echo "Push $i rejected; resyncing and retrying…"
+            sleep 5
+          done
+          echo "ERROR: could not push after 5 attempts." >&2
+          exit 1

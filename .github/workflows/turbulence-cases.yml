@@ -1,0 +1,127 @@
+name: Turbulence cases (severe reports against ordinary flights)
+
+# scripts/turbulence/cases.py: the air of past forecasts at the severe reports of large jets and at ordinary
+# flights. Artifact only; nothing is published.
+on:
+  workflow_dispatch:
+    inputs:
+      severe:
+        description: 'The run of "Pilot reports" that holds the artifact severe'
+        required: true
+      edr:
+        description: 'The run of "Turbulence events" that holds the artifact edr-events'
+        required: true
+      model:
+        description: 'The forecasts read'
+        type: choice
+        options: [gfs, ifs, ifs-0p1, gdps, hrrr, rrfs, gfs-filaments]
+        default: gfs
+      ahead:
+        description: 'The shortest lead in hours; the longest is 9 h more'
+        default: '12'
+      low:
+        description: 'HRRR: the run of "Turbulence events" (band low) that holds the EDR below FL200'
+        default: ''
+      others:
+        description: 'Hours drawn besides those with a severe report'
+        default: '300'
+      parts:
+        description: 'A JSON list of the parts of 8 to read'
+        default: '[0, 1, 2, 3, 4, 5, 6, 7]'
+      globe:
+        description: 'GFS or IFS: reports from pole to pole, not only 10 to 72 N'
+        type: boolean
+        default: false
+      grid:
+        description: 'HRRR or IFS: only reports on this grid of the HRRR; empty for the US one, or all'
+        type: choice
+        options: ['', us, alaska]
+        default: ''
+      most:
+        description: 'Hours a part (a trial); empty for all'
+        default: ''
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt
+
+jobs:
+  cases:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ inputs.model == 'gdps' && 2 || 4 }}
+      matrix:
+        part: ${{ fromJSON(inputs.parts) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/turbulence
+            scripts/geps
+            scripts/lib
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet numpy scipy eccodes netCDF4 pyproj
+      - run: python scripts/turbulence/test_cases.py
+      - run: python scripts/turbulence/test_hrrr_cases.py
+      - run: python scripts/turbulence/test_rrfs_cases.py
+      - run: python scripts/turbulence/test_filaments.py
+      - uses: actions/download-artifact@v7
+        with:
+          name: severe
+          path: severe
+          run-id: ${{ inputs.severe }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v7
+        with:
+          name: edr-events
+          path: edr
+          run-id: ${{ inputs.edr }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v7
+        if: ${{ inputs.low != '' }}
+        with:
+          name: edr-events
+          path: low
+          run-id: ${{ inputs.low }}
+          github-token: ${{ github.token }}
+      - name: Read the forecasts and the lightning
+        env:
+          PART: ${{ matrix.part }}
+          MOST: ${{ inputs.most }}
+          MODEL: ${{ inputs.model }}
+          OTHERS: ${{ inputs.others }}
+          AHEAD: ${{ inputs.ahead }}
+          GLOBE: ${{ inputs.globe }}
+          GRID: ${{ inputs.grid }}
+        run: |
+          workers=3
+          case "$MODEL" in
+            ifs-0p1) workers=2 ;;
+            gdps) workers=1 ;;
+            rrfs | gfs-filaments) workers=2 ;;
+          esac
+          shared=(--ahead "$AHEAD" --others "$OTHERS" --workers $workers --part "$PART" 8 ${MOST:+--most "$MOST"} ${GRID:+--grid "$GRID"} --out cases)
+          if [ "$MODEL" = hrrr ]; then
+            lists=(edr/events.npz)
+            if [ -f low/events.npz ]; then lists+=(low/events.npz); fi
+            python scripts/turbulence/hrrr_cases.py "${shared[@]}" --edr "${lists[@]}"
+          elif [ "$MODEL" = rrfs ]; then
+            python scripts/turbulence/rrfs_cases.py "${shared[@]}"
+          elif [ "$MODEL" = gfs-filaments ]; then
+            python scripts/turbulence/filaments.py "${shared[@]}"
+          else
+            if [ "$GLOBE" = true ]; then shared+=(--band -90 90 --workers 2); fi
+            python scripts/turbulence/cases.py --model "$MODEL" "${shared[@]}"
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cases-${{ matrix.part }}
+          path: cases
+          retention-days: 90

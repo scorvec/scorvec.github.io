@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sounding Explorer — How it works — Shawn Corvec</title>
+<meta name="description" content="How the Sounding Explorer works: data sources and fallback order, the SHARPlib WebAssembly engine, each panel, station climatology ranks and the record watch.">
+<link rel="canonical" href="https://scorvec.com/skewt/methodology.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Shawn Corvec">
+<meta property="og:title" content="How the Sounding Explorer works">
+<meta property="og:description" content="Data sources, the client-side physics engine, what each panel shows, and how every value is ranked against the station's own archive.">
+<meta property="og:url" content="https://scorvec.com/skewt/methodology.html">
+<meta property="og:image" content="https://scorvec.com/skewt/og-card.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://scorvec.com/skewt/og-card.png">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "TechArticle",
+ "headline": "How the Sounding Explorer works",
+ "url": "https://scorvec.com/skewt/methodology.html",
+ "description": "How the Sounding Explorer works: data sources and fallback order, the SHARPlib WebAssembly engine, each panel, station climatology ranks and the record watch.",
+ "image": "https://scorvec.com/skewt/og-card.png",
+ "isPartOf": {
+  "@type": "WebSite",
+  "name": "Shawn Corvec",
+  "url": "https://scorvec.com/"
+ },
+ "author": {
+  "@id": "https://scorvec.com/#person"
+ }
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css?v=69c04d87d3">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html:root {
+    --bg: #0b0b12; --panel: #11111c; --ink: #e8e8f0; --muted: #8b8ba3;
+    --accent: #64d2ff; --rule: #23233a; --ink2: #c3c3d4; --muted-tint: #8b8ba3; --edge: #2e2e48; --surface: var(--panel);
+  }
+  html { font-size: 106%; scroll-behavior: smooth; }
+  body { background: var(--bg); color: var(--ink); font-family: var(--sans);
+         -webkit-font-smoothing: antialiased; line-height: 1.65; }
+  nav { display: flex; justify-content: space-between; align-items: center; gap: 1.5rem;
+        padding: 0.7rem 1.4rem; border-bottom: 1px solid var(--rule);
+        position: sticky; top: 0; background: rgba(11,11,18,0.92);
+        backdrop-filter: blur(8px); z-index: 10; }
+  .wrap { font-size: clamp(1.06rem, 0.78rem + 0.5vw, 1.35rem); max-width: 112ch; margin: 0 auto; padding: 2.5rem 1.3rem 5rem; }
+  .wrap .lede { font-size: 1.06em; }   /* beats site.css "html .lede" (rem) */
+  .eyebrow { font-size: 0.76em; letter-spacing: 0.16em; text-transform: uppercase;
+             color: var(--accent); margin-bottom: 0.6rem; }
+  h1 { font-family: var(--serif); font-weight: 600; font-size: var(--t-h1);
+       line-height: 1.15; text-wrap: balance; margin-bottom: 0.7rem; }
+  .lede { font-size: 1.06em; color: var(--ink2); margin-bottom: 1.2rem; }
+  h2 { font-family: var(--serif); font-weight: 600; font-size: 1.5em; margin: 2.8rem 0 0.8rem;
+       padding-top: 1.4rem; border-top: 1px solid var(--rule); text-wrap: balance; }
+  h3 { font-family: var(--serif); font-weight: 500; font-size: 1.15em; margin: 1.7rem 0 0.5rem;
+       color: #dcdce8; }
+  p { margin-bottom: 0.95rem; }
+  strong { color: #fff; font-weight: 600; }
+  a { color: var(--accent); }
+  ul { margin: 0 0 1rem 1.1rem; }
+  li { margin-bottom: 0.35rem; }
+  code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.86em;
+         background: #191926; padding: 1px 5px; border-radius: 4px; color: #b9d9ff; }
+
+  .table-wrap { overflow-x: auto; margin: 1rem 0 1.4rem; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.88em; min-width: 420px; }
+  th, td { text-align: left; padding: 7px 11px; border-bottom: 1px solid var(--rule);
+           vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 0.8em;
+       letter-spacing: 0.05em; text-transform: uppercase; }
+  td:first-child { white-space: nowrap; }
+
+  .callout { background: var(--panel); border-left: 3px solid var(--accent);
+             border-radius: 0 8px 8px 0; padding: 0.9rem 1.1rem; margin: 1.3rem 0;
+             font-size: 0.94em; }
+  .callout b { color: #fff; }
+  footer:not(.sf) { max-width: 112ch; margin: 0 auto; padding: 1.5rem 1.3rem 3rem;
+           color: var(--muted); font-size: 0.875rem; border-top: 1px solid var(--rule); }
+  .cta { display: inline-block; margin-top: 0.5rem; padding: 9px 16px; border-radius: 8px;
+         background: var(--panel); border: 1px solid var(--rule); color: var(--ink);
+         text-decoration: none; font-weight: 500; font-size: 0.92rem; }
+  .cta:hover { border-color: var(--accent); color: var(--accent); }
+</style>
+<script src="/assets/site.js?v=aafab6987c" defer></script>
+<script data-goatcounter="https://scorvec.goatcounter.com/count" async src="https://gc.zgo.at/count.v4.js" integrity="sha384-nRw6qfbWyJha9LhsOtSb2YJDyZdKvvCFh0fJYlkquSFjUxp9FVNugbfy8q1jdxI+" crossorigin="anonymous"></script>
+</head>
+<body>
+
+<!-- sh:start -->
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="sh sh--dark" id="site-header">
+  <div class="sh-in">
+    <a class="sh-brand" href="/">Shawn Corvec</a>
+    <button class="sh-toggle" type="button" aria-expanded="false" aria-controls="sh-menu">Menu</button>
+    <nav class="sh-nav" id="sh-menu" aria-label="Site">
+      <ul class="sh-list">
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g0">Models</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g0">
+            <div class="sh-col">
+              <div>
+                <h3>Maps</h3>
+                <ul>
+                  <li><a href="/models.html"><span class="sh-t">North America, short range</span><span class="sh-d">HRRR, RRFS and RDPS: radar, snow, storms</span></a></li>
+                  <li><a href="/samerica-models.html"><span class="sh-t">South America, to day 10</span><span class="sh-d">IFS control and GDPS, with soundings</span></a></li>
+                  <li><a href="/ens-anomalies.html"><span class="sh-t">Global ensembles</span><span class="sh-d">Four ensembles: anomalies and regimes</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Verification</h3>
+                <ul>
+                  <li><a href="/verification.html"><span class="sh-t">Model verification</span><span class="sh-d">Scorecards, maps and the database</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g1">Weather patterns</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g1">
+            <div class="sh-col">
+              <div>
+                <h3>The flow aloft</h3>
+                <ul>
+                  <li><a href="/circulation.html#dt"><span class="sh-t">Jet streams and tropopause</span><span class="sh-d">Tropopause, Pacific and subtropical jets, wave trains</span></a></li>
+                  <li><a href="/circulation.html#wcb"><span class="sh-t">Warm conveyor belts</span><span class="sh-d">Heating, PV, and the belts in 50 members</span></a></li>
+                  <li><a href="/circulation.html#telecon15"><span class="sh-t">Teleconnections</span><span class="sh-d">AO, NAO, PNA and more, calibrated</span></a></li>
+                  <li><a href="/aam.html"><span class="sh-t">Earth’s angular momentum and day length</span><span class="sh-d">Day length, momentum budget, mountain torques</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Moisture and rain</h3>
+                <ul>
+                  <li><a href="/ar.html"><span class="sh-t">Atmospheric rivers</span><span class="sh-d">Moisture plumes, landfall and their odds</span></a></li>
+                  <li><a href="/circulation.html#rainfc"><span class="sh-t">Rain forecast, weeks 1–2</span><span class="sh-d">Four ensembles, bias-adjusted, blended</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g2">Tropics</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g2">
+            <div class="sh-col">
+              <div>
+                <h3>ENSO and the MJO</h3>
+                <ul>
+                  <li><a href="/enso.html"><span class="sh-t">El Niño monitor</span><span class="sh-d">ONI, RONI, the subsurface and winds</span></a></li>
+                  <li><a href="/enso-forecasts.html"><span class="sh-t">ENSO forecasts</span><span class="sh-d">Niño-3.4 from five centres</span></a></li>
+                  <li><a href="/mjo.html"><span class="sh-t">MJO forecast</span><span class="sh-d">Four ensembles on one phase diagram</span></a></li>
+                  <li><a href="/tropical-waves.html"><span class="sh-t">Tropical waves</span><span class="sh-d">Kelvin and Rossby waves, now and ahead</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Circulation</h3>
+                <ul>
+                  <li><a href="/circulation.html#walker"><span class="sh-t">Walker and Hadley cells</span><span class="sh-d">The overturning, its outflow and descent</span></a></li>
+                  <li><a href="/circulation.html#mslp"><span class="sh-t">Tropical Pacific weather</span><span class="sh-d">Pressure, wind and simulated satellite, days 1–15</span></a></li>
+                  <li><a href="/circulation.html#troughs"><span class="sh-t">Convergence and monsoon troughs</span><span class="sh-d">Where the low-level wind converges, days 1–15</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g3">Stratosphere</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g3">
+            <div class="sh-col">
+              <div>
+                <h3>Forecasts</h3>
+                <ul>
+                  <li><a href="/ssw.html"><span class="sh-t">Polar vortex and SSW outlook</span><span class="sh-d">Sudden-warming odds, every vortex forecast, the season ahead</span></a></li>
+                  <li><a href="/reflection.html"><span class="sh-t">Wave reflection</span><span class="sh-d">The reflection index now, and what followed past events</span></a></li>
+                  <li><a href="/stratosphere.html#z10m/aifssubs//one/1"><span class="sh-t">Every ensemble member</span><span class="sh-d">One member at a time, from 10 hPa to the ground</span></a></li>
+                  <li><a href="/strat-models.html"><span class="sh-t">Stratosphere model maps</span><span class="sh-d">Polar maps at every level, zoomable</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Analyses and history</h3>
+                <ul>
+                  <li><a href="/strat-record.html#qbo"><span class="sh-t">QBO and past winters</span><span class="sh-d">The QBO, every warming since 1980, the circulation</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g4">Long range</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g4">
+            <div class="sh-col">
+              <div>
+                <h3>Extended range</h3>
+                <ul>
+                  <li><a href="/subseasonal.html"><span class="sh-t">GEPS, GEFS and AIFS-SUBS</span><span class="sh-d">Three extended ensembles, one switch, now with AIFS-SUBS</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Months and seasons</h3>
+                <ul>
+                  <li><a href="/seasonal.html"><span class="sh-t">Seasonal model forecasts</span><span class="sh-d">Seven C3S systems, CanSIPS to a year</span></a></li>
+                  <li><a href="/monthly-outlook.html"><span class="sh-t">Claude's long-range forecast</span><span class="sh-d">An experiment: seven months ahead</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g5" aria-current="page">Observations</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g5">
+            <div class="sh-col">
+              <div>
+                <h3>Now</h3>
+                <ul>
+                  <li><a href="/satellite.html"><span class="sh-t">Satellite imagery</span><span class="sh-d">Infrared, the Pacific and South America</span></a></li>
+                  <li><a href="/goes.html"><span class="sh-t">GOES-East in true colour</span><span class="sh-d">Full disc and lightning, zoom to 0.5 km</span></a></li>
+                  <li><a href="/skewt/"><span class="sh-t">Sounding explorer</span><span class="sh-d">Radiosondes worldwide, live</span></a></li>
+                  <li><a href="/skewt/gaps.html"><span class="sh-t">US weather balloon launches</span><span class="sh-d">Made and missed, every site since 1958</span></a></li>
+                  <li><a href="/asos5.html"><span class="sh-t">Five-minute airport observations</span><span class="sh-d">22 major US airports, live</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Against normal</h3>
+                <ul>
+                  <li><a href="/records.html"><span class="sh-t">Global temperature records</span><span class="sh-d">Yesterday's, and today's so far</span></a></li>
+                  <li><a href="/snow.html"><span class="sh-t">Snow cover and depth</span><span class="sh-d">IMS, ERA5 and SNODAS, against normal</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g6">Aviation</button>
+          <div class="sh-menu sh-menu--cols sh-menu--one" id="sh-g6">
+            <div class="sh-col">
+              <div>
+                <h3>Hazards</h3>
+                <ul>
+                  <li><a href="/aviation.html"><span class="sh-t">Aviation hazards</span><span class="sh-d">Turbulence, icing, ceilings, visibility, wind shear</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g7">Climate</button>
+          <div class="sh-menu sh-menu--cols sh-menu--one" id="sh-g7">
+            <div class="sh-col">
+              <div>
+                <h3>Long-term change</h3>
+                <ul>
+                  <li><a href="/cloud-albedo.html"><span class="sh-t">Cloud cover and albedo</span><span class="sh-d">The planet's reflectivity since 2000</span></a></li>
+                  <li><a href="/climate.html"><span class="sh-t">US climate trends</span><span class="sh-d">Every county and month since 1895</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g8">Studies</button>
+          <div class="sh-menu sh-menu--cols sh-menu--one" id="sh-g8">
+            <div class="sh-col">
+              <div>
+                <h3>Studies</h3>
+                <ul>
+                  <li><a href="/enso.html#imp_reg"><span class="sh-t">ENSO impacts on the Americas</span><span class="sh-d">CMIP6 and the observed record</span></a></li>
+                  <li><a href="/mjo.html#mi"><span class="sh-t">MJO impacts</span><span class="sh-d">Each phase, season by season</span></a></li>
+                  <li><a href="/aifs-aam-budget.html"><span class="sh-t">AI models and conservation laws</span><span class="sh-d">Does the AIFS keep the budgets?</span></a></li>
+                  <li><a href="/momentum-budget.html"><span class="sh-t">The momentum budget explained</span><span class="sh-d">Every term, and how models get it</span></a></li>
+                  <li><a href="/torque-enso.html"><span class="sh-t">El Niño and angular momentum</span><span class="sh-d">Why the atmosphere spins up</span></a></li>
+                  <li><a href="/ersst-oisst.html"><span class="sh-t">Two ocean records, one El Niño</span><span class="sh-d">Why OISST and ERSST disagree in 2026</span></a></li>
+                  <li><a href="/solar-strat.html"><span class="sh-t">The solar cycle and the stratosphere</span><span class="sh-d">Three proposed routes, each tested</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu sh-item--me">
+          <button class="sh-link sh-menubtn sh-me" type="button" aria-expanded="false" aria-controls="sh-me">About</button>
+          <div class="sh-menu sh-menu--list sh-menu--me" id="sh-me">
+            <ul>
+              <li><a href="/about.html">About me</a></li>
+              <li><a href="/research.html">Publications</a></li>
+              <li><a href="/topics/">Explainers</a></li>
+              <li><a href="/guides/">Methods</a></li>
+              <li class="sh-me-ext"><a href="https://github.com/scorvec">GitHub</a></li>
+              <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en">Google Scholar</a></li>
+              <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/">LinkedIn</a></li>
+            </ul>
+          </div>
+        </li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<!-- sh:end -->
+
+<main class="wrap" id="main">
+  <div class="eyebrow">How it works</div>
+  <h1>How the sounding explorer works</h1>
+  <p class="lede">Where the data comes from, what each panel shows, and how every value is ranked
+  against the station's own archive. Everything runs client-side in your browser.</p>
+  <a href="./" class="cta">← Open the explorer</a>
+
+  <h2>Using the explorer</h2>
+  <p><b>Find a station</b> by typing a city, WMO number (72357), ICAO code (KOUN) or country in the box above
+  the map &mdash; or press <b>/</b> &mdash; and the stations you open stay one click away under &ldquo;Recent&rdquo;.
+  <b>Go to</b> moves the map to a region, and <b>Near me</b> opens the nearest station with a recent sounding: your
+  browser asks before it gives your location, which is used on your device and sent nowhere. In an open sounding <b>&#9664; &#9654;</b> or the arrow keys step through the
+  launches, <b>Nearby</b> opens one of the ten closest stations, and the browser&rsquo;s Back closes the card. On a
+  phone the row under the station name jumps to each part, <b>Tools</b> holds the extra panels, and a tap on a number
+  says what it means.
+  In the sounding card the skew-T takes the left; on the right are the hodograph, a strip of <b>key numbers</b>
+  (CAPE, shear, helicity, composites, PWAT, freezing level; amber and red mark notable values) and the full index
+  tables, which scroll. The <b>kt, ft</b> button switches winds and heights between knots and feet, and metres a second and metres;
+  the barbs always count 5, 10 and 50 knots.</p>
+  <p id="forecast"><b>Forecast</b> draws a model's sounding for the station in amber under the balloon's, on both plots, and adds its values
+  to the key numbers. It is there for launches of the last four days inside a model's area: the newest HRRR run over the lower 48
+  and southern Canada, hourly to 18 hours and then 3-hourly to 48; the newest IFS control and GDPS runs over South America, at 00Z and 12Z to
+  ten days. The column is the nearest one kept, up to 9 km from the station in the HRRR and up to about 35 km in the global models, so
+  the model's ground can be higher or lower than the station's: the status line says so from 100 m. The IFS control has
+  only 13 pressure levels and the GDPS 20, too few for shallow inversions and thin moist layers.</p>
+  <p id="trend"><b>Trend</b> charts eight numbers over the station's last launches: those of the last four days, or the twelve up to the
+  one on screen when it comes from the archive. The change in a day compares the newest launch with the one 24 hours before it, so that the daily
+  cycle is not taken for a trend. Hollow amber points are the forecast's next 00Z and 12Z hours, up to three days on. They come from a model and
+  not from a balloon, so a step between the last launch and the first of them can be the model's error.</p>
+  <p><b style="color:#5a8fd8">Blue</b> stations reported at the last 00Z/12Z interval (real time: North America
+  from IEM, Canada from Environment and Climate Change Canada's MSC Datamart about one to two hours after launch,
+  the rest of the world from the WMO WIS 2.0 Global Cache, usually about two hours after launch &mdash; as
+  text-format TEMP messages where a service sends no BUFR, as most of Africa does);
+  <b style="color:#bf5af2">purple</b> ones launched off-hour (06Z, 15Z, 18Z…) — usually a special
+  release ahead of severe weather; <b style="color:#33c495">teal</b> have a recent sounding that is not live —
+  they missed the last slot, or only NOAA's daily IGRA update carries them, about a day behind (the
+  tooltip says which; opening one fetches that station's file from NOAA); <b style="color:#a3a9b2">hollow grey
+  rings</b> are active stations with nothing in the last four days; <b style="color:#e0533f">red</b> are closed
+  (archive only). A <b style="color:#e0533f">heavy red ring</b> marks a station whose newest sounding set a record, a thin
+  warm ring one in the top or bottom 5 % for the date. <b>Cream diamonds</b> are airports with an
+  <a href="#aircraft">aircraft profile</a>. Click a station, then pick
+  <b>Latest</b> or <b>Archive</b>. The launch strip under the station name lists every release the
+  mirror holds for the last four days, specials included — click one to open it, or step through
+  launches with ◀ ▶. Recent launches load instantly; <b>the first click on a station can take a few
+  seconds, or longer for archived dates</b> (older soundings come from NOAA's global archive as one
+  per-station file, with a pulsing note showing progress) — then every other date at that station
+  is instant. The analysis runs entirely in your browser via SHARPlib compiled to WebAssembly.</p>
+  <p>Click the skew-T to open a full-resolution card built from the un-thinned profile with every reportable wind
+  level; the PNG button saves that same image.</p>
+
+  <h2>1. Data sources</h2>
+  <p>A balloon sounding can arrive from seven places. The app tries them in order of freshness, and the
+  status line names the source you're looking at — for WMO WIS 2.0 soundings, including the national
+  meteorological service that sent it.</p>
+
+  <div class="table-wrap">
+  <table>
+    <tr><th>Source</th><th>Coverage</th><th>Latency</th><th>Resolution</th></tr>
+    <tr><td><b>SPC observed</b></td><td>US</td><td>Fastest — ~1 h post-synoptic</td><td>~110–200 levels</td></tr>
+    <tr><td><b>IEM RAOB</b></td><td>US and Canada</td><td>~1 h behind SPC</td><td>~180–250 levels</td></tr>
+    <tr><td><b>ECCC MSC Datamart</b></td><td>Canada (~29 stations)</td><td>~1 h after launch to 100 hPa, ~2 h entire</td><td>Native ~1-s ascent (3–7k levels), thinned to 260</td></tr>
+    <tr><td><b>WMO WIS 2.0</b> Global Cache</td><td>Global (~550 stations a day)</td><td>~2 h after launch (90 % within ~3.3 h)</td><td>Mostly high resolution (median ~590 levels), thinned to 260</td></tr>
+    <tr><td><b>WMO GTS TEMP</b> (text) via WIS 2.0</td><td>Services sending no BUFR (most of Africa, parts of Asia)</td><td>~2 h after launch</td><td>Standard + significant levels (~30–80), parts A–D merged</td></tr>
+    <tr><td><b>Mirror</b> (IEM + ECCC + WIS 2.0)</td><td>Global</td><td>hourly</td><td>As received, thinned to 260 levels</td></tr>
+    <tr><td><b>Aircraft</b> (NOAA MADIS)</td><td>Mostly US airports</td><td>48 h or more</td><td>~10–50 levels, few with humidity</td></tr>
+    <tr><td><b>Aircraft</b> (AMDAR via WMO WIS 2.0)</td><td>Japan, Korea, Hong Kong, New Zealand and airports they serve</td><td>~1 h</td><td>~10–80 levels, no humidity</td></tr>
+    <tr><td><b>NOAA IGRA v2</b></td><td>Global, 1905–now</td><td>~1–2 day lag</td><td>Mandatory + significant</td></tr>
+  </table>
+  </div>
+  <p>A balloon takes 90 minutes to two hours to ascend, so no source has a complete 12Z sounding
+  before roughly 13:30 UTC — that is the floor on "real-time", not a delay in the app.
+  A scheduled GitHub Actions job keeps the last four days of launches on a data branch the browser
+  reads directly. North America comes from the Iowa Environmental Mesonet's RAOB feed (one request per
+  launch hour, well inside IEM's crawl delay). Canada comes from Environment and Climate Change Canada's
+  <a href="https://dd.weather.gc.ca/" target="_blank" rel="noopener">MSC Datamart</a>: each upper-air
+  station posts its own high-resolution BUFR there, a first file to 100 hPa about an hour after launch and
+  the entire ascent about an hour later (corrections follow); the job lists only the station directories
+  that changed and keeps the richest file per launch, so the entire sounding replaces the partial one and a
+  WIS 2.0 relay of the same bulletin never replaces Canada's own copy. The rest of the world comes from the
+  <a href="https://registry.opendata.aws/wis2-global-cache/" target="_blank" rel="noopener">WMO WIS 2.0
+  Global Cache</a> on AWS Open Data: every hour the job lists the radiosonde BUFR messages the national
+  services published (directly, and through the DWD and JMA gateways that re-publish the GTS), fetches
+  only the ones it has not seen, decodes them with ecCodes and keeps, for each station and launch hour,
+  the most complete message (temperature, humidity, wind and height on the most levels), never letting
+  a later, coarser copy replace a richer one. Profiles pass strict checks first (monotone pressure,
+  physical temperature and dew-point ranges, no levels below the reported surface, at least ten levels).
+  Services that still send only text-format TEMP messages (most of Africa, and some of Asia and South
+  America) reach the GTS that way; DWD's WIS 2.0 gateway republishes those bulletins, and the job decodes
+  them (parts A–D: standard and significant levels, tropopause, maximum wind, winds by pressure; knots or
+  m/s; corrections; several stations per bulletin) for any station and hour no BUFR source holds. Those
+  profiles are as coarse as the archive's (tens of levels, not hundreds), and a BUFR copy replaces one
+  when it arrives. Argentina currently sends empty (NIL) TEMP bulletins, so its stations have nothing recent.
+  These are core data under the WMO Unified Data Policy; the status line names the national service
+  each sounding came from. Stations neither real-time feed carries still appear from NOAA NCEI's IGRA v2
+  once-a-day update (the job reads only the file listing; opening such a station fetches its file from
+  NOAA directly) — those are about a day behind and never drawn as live. Complete UTC days of the North
+  American launches are also bundled into a permanent, growing archive (the Archive date picker reaches it);
+  the rest of the world's past launches come from IGRA v2.</p>
+  <p id="aircraft"><b>Aircraft profiles</b> are the temperatures and winds airliners report while climbing from or
+  descending to an airport. They are kept apart from the balloons: none is used for a station's latest sounding, records,
+  climatology or trends. For each airport and hour the best profile is shown, one with measured humidity first, then the one
+  with the most levels; each needs at least ten levels, 3 km of depth and a start within 400 m of the airport, and those with
+  impossible lapse rates are dropped; a profile ends where two levels are more than 2 km apart. An aircraft covers tens of kilometres on the way, so the profile is not a vertical
+  column: the flight path on its card, coloured by height, shows where each level was measured. The <b>Aircraft</b> button above the map
+  hides or shows them all. It reports pressure altitude, which gives the pressure; heights are rebuilt from the measured temperatures and are
+  approximate. Most aircraft measure no humidity: those profiles show temperature and wind only, with no CAPE, precipitable
+  water or cloud estimate. With humidity, the full analysis runs when the profile reaches 300 hPa, and CAPE counts only up
+  to its top. US airlines' data become public after 48 hours, so those profiles are at least two days old.</p>
+
+  <h2>2. The physics engine</h2>
+  <p>All analysis is <a href="https://github.com/keltonhalbert/SHARPlib" target="_blank" rel="noopener">SHARPlib</a>
+  compiled to WebAssembly (~250 KB) running in your tab — no backend. The same
+  <code>compute_sounding()</code> entry point is compiled natively for the offline climatology
+  builder, so a live value and its historical percentile always come from identical code.</p>
+
+  <h2>3. What the panels show</h2>
+  <h3>Skew-T</h3>
+  <p>Three parcel traces: <span style="color:#fff">long-dashed white</span> = most-unstable (MU),
+  <span style="color:#ff9f0a">dashed orange</span> = surface-based (SB),
+  <span style="color:#64d2ff">dotted cyan</span> = 100-hPa mixed-layer (ML). When the most-unstable
+  air is at the surface, MU and SB coincide and draw as one line. The right-edge ticks mark each
+  parcel's LCL/LFC/EL, and the Parcels table's CAPE/CINH rows belong to the same three parcels.</p>
+
+  <h3>Parcels table — CAPE and ECAPE</h3>
+  <p>ECAPE (Peters et al. 2023) is CAPE with entrainment: updraft dilution is derived from the
+  storm-relative inflow, so it uses the kinematic profile as well as the thermodynamic one.
+  The table shows CAPE and ECAPE per parcel plus the implied updraft speeds √(2·CAPE) and
+  √(2·ECAPE) — the gap between them is the buoyancy entrainment takes away. The ECAPE/CAPE ratio
+  can exceed 100%: the analytic formulation (Peters et al. 2023) is not clamped here and carries a
+  storm-relative inflow term alongside the entrainment loss, so a ratio above 1 means vigorous inflow more than pays for the mixing.
+  ECAPE is given only for a parcel with at least 100 J/kg of CAPE: under that the number is the inflow's kinetic
+  energy, not instability.</p>
+
+  <h3>Hodograph</h3>
+  <p>Height-coloured trace with Bunkers left/right movers. <b>The storm behind the numbers is the cyclonic one</b>:
+  the right mover north of the equator, the left mover south of it. Storm-relative helicity keeps its sign, so south of
+  the equator the values that favour a rotating storm are negative; SCP, STP, EHI and ECAPE are worked out for that
+  storm and read the same way everywhere. Wind barbs carry their feathers on the low-pressure side, which is the other
+  side in the south. No wind number is given for a layer that reaches above the last wind the balloon reported. The <b>effective inflow layer</b> — the
+  air the storm can actually ingest — is highlighted directly on the curve, and effective SRH is
+  computed over that layer rather than a fixed 0–1 km. Corfidi MCS vectors are reported in the
+  Kinematics table, not drawn. The effective-layer Bunkers vector is drawn only when it differs
+  from the fixed-layer one by more than 3 kt.</p>
+
+  <h3>Derived levels</h3>
+  <p>Computed directly from the profile: <b>WMO tropopause</b> (lowest level where the lapse rate
+  drops to ≤ 2 K/km and stays there on average through the next 2 km; its height is above sea level, the others are
+  above the ground), <b>cap</b> (the largest warm excess of the surroundings over the mixed-layer parcel between its
+  LCL and LFC, both as virtual temperatures), <b>PBL top</b> (first
+  level whose virtual potential temperature exceeds the surface value by 0.5 K), and
+  <b>column relative humidity</b> (∫q dp ⁄ ∫q<sub>sat</sub> dp, with a 700–500 hPa mid-level mean).</p>
+
+  <h3>Winter</h3>
+  <ul>
+    <li><b>Dendritic growth zone</b> — the −12 to −18 °C layer, reported with bounds, depth and RH
+      (a saturated DGZ grows efficient snow; a dry one doesn't).</li>
+    <li><b>Precipitation type (Bourgouin)</b> — the energy-area method, layer by layer from the top: the
+      melting energy of a warm layer against the refreezing energy of the cold layer beneath it. A warm layer at the
+      ground of under 5.6 J/kg leaves snow, one over 13.2 J/kg gives rain, a mix between. Under a warm layer aloft of
+      energy PA, a cold layer over 66 + 0.66 PA gives ice pellets, one under 46 + 0.66 PA freezing rain, either between.
+      Both energies are shown beside the verdict.</li>
+  </ul>
+
+  <h3 id="fog">Fog and cloud layers</h3>
+  <p>The fog probabilities are empirical: three logistic models (fog, ceiling ≤ 1,000 ft, ceiling
+  ≤ 3,000 ft) trained on 87,568 sounding–METAR pairs from 14 co-located stations (most in the US, plus Buenos Aires) over 2006–2025,
+  using features from the lowest 3 km (peak low-level RH is the dominant one). When it was fitted, its cross-validated
+  AUC was about 0.9, year-blocked and station-held-out, which is why it is run at every station; that fit is not
+  reproduced by the explorer's own verification, which scores the 50&nbsp;% fog call with POD, FAR and CSI on
+  2020&ndash;2025: years inside the model's training period, at stations that include a training one (Buenos Aires),
+  so those scores are in-sample and flatter it. AUC measures how well the model ranks fog against no fog, not whether the probabilities are
+  calibrated, and their reliability has not been checked; in climates unlike the training stations&rsquo; (the deep
+  tropics, for example) the probabilities are an extrapolation. The probabilities
+  describe conditions <em>at sounding time</em> — they are not a forecast. The panel also reports
+  the classic FSI screen, the bulk Richardson number (is the surface layer decoupled?), and
+  dew-vs-frost. The cloud-layer detector uses height-dependent RH thresholds (over ice below
+  freezing) calibrated against ~49k ceilometer-verified bases; boxes are coloured by phase and the
+  dashed teal band is the DGZ. Thin or broken cloud between sounding levels can be missed.</p>
+
+  <h3 id="gust">Gust estimate</h3>
+  <p>The gust row gives the likely highest gust at the airport in the 2&nbsp;hours after launch and a range that 4 in 5
+  gusts fell in. It comes from the sounding alone: the wind and virtual temperature from the ground to 4&nbsp;km, the
+  PBL top, DCAPE and surface CAPE, and a Brasseur (2001) estimate of the strongest wind that turbulent eddies can bring
+  down (turbulence diagnosed from shear and stability, since a radiosonde does not measure it). Three quantile
+  gradient-boosted tree models (10th, 50th and 90th percentiles) were trained on 206,821 launches at 40 co-located
+  raob and airport pairs (37 in the US) over 2010–2017, against the highest gust, peak wind or sustained wind in the
+  airport's routine and special reports (NOAA ISD). Launch time, month and elevation are deliberately left out, so the
+  model reads the profile rather than the station. The range was checked on 2018–2019 (no widening was needed) and
+  everything was scored on 2020–2025 (150,231 launches), with 95&nbsp;% station-block bootstrap intervals:</p>
+  <ul>
+    <li>Typical error (mean absolute) 3.1&nbsp;kt [3.0, 3.3], against 4.0&nbsp;kt for the PBL mean wind this row
+      replaced and 3.8&nbsp;kt for a recalibrated Brasseur estimate; the median runs 0.9&nbsp;kt low.</li>
+    <li>The range held 78&nbsp;% [77, 80] of gusts (80&nbsp;% intended), about 9&nbsp;kt wide on average.</li>
+    <li>The row is shaded when the top of the range reaches 39&nbsp;kt (Wind Advisory strength): that caught 44&nbsp;%
+      of such gusts with half its flags false (CSI 0.31), against 18&nbsp;% and CSI 0.17 for the old row.</li>
+    <li>Thunderstorm gusts are not captured: with thunder in the window the error was 10.9&nbsp;kt and the range held
+      only 49&nbsp;% of gusts. A sounding cannot see a storm's outflow.</li>
+  </ul>
+  <p>It is shown for US stations only, where it was verified, and the airport must be within 5&nbsp;km and 50&nbsp;m of
+  the launch site for a pair to count. The model runs in the browser from a 0.5&nbsp;MB file; a test checks that it gives
+  the same numbers as the Python it was fitted with.</p>
+
+  <h2>4. Climatology — where a value ranks</h2>
+  <p>Each station's entire IGRA period of record is analysed once, offline, and reduced to
+  percentile breakpoints and record extremes at 73 day-of-year anchors, each pooling a ±10-day
+  window. The percentiles come from the station's last 30 years, each sounding moved to the latest year along
+  the index's own trend where that trend is significant (temperatures, dewpoints, heights, thickness, precipitable
+  water, freezing level and wet-bulb zero; the Climatology chart states the trend taken out). A value is so ranked
+  against the present climate: against the archive as measured, the warming puts most of today's 500 hPa heights
+  in the top few percent, above all in the tropics, where the height varies little from day to day. The records
+  come from every year on record, as measured, less any that no other year comes near
+  (a mark that leads the runner-up year's by more than three times that year's own lead over the typical year
+  is a bad report). The climatology is kept separately for 00Z and 12Z, and a
+  sounding is ranked only against launches at its own synoptic hour, so the diurnal cycle does not
+  bias the ranks. Launches within 3 hours of 00Z or 12Z count for that hour; others (mostly special
+  launches ahead of severe weather) are left out and are not ranked. The indices ranked: precipitable water, 850/700/500 hPa
+  temperature and dewpoint, 500 hPa height, 1000–500 hPa thickness, freezing level, wet-bulb zero,
+  850/250 hPa wind speed, ECAPE and SHIP.</p>
+  <div class="table-wrap">
+  <table>
+    <tr><th>What you see</th><th>What it means</th></tr>
+    <tr><td><b>Nothing</b> — plain text</td><td>Between the 10th and 90th percentile: ordinary for this station on this day of year.</td></tr>
+    <tr><td><span style="background:rgba(224,70,55,0.35); padding:1px 6px; border-radius:4px">Red tint</span> + <code>P93</code></td>
+        <td>Above the 90th percentile; the tint ramps within the tail (P91 faint, P99 loud).</td></tr>
+    <tr><td><span style="background:rgba(56,120,216,0.35); padding:1px 6px; border-radius:4px">Blue tint</span> + <code>P4</code></td>
+        <td>Below the 10th percentile, shaded the same way.</td></tr>
+    <tr><td><b>★ with a year</b></td><td>An outright station record for this time of year and hour, with the year the previous mark was set; ★★ marks an all-time record over every 00Z and 12Z launch.</td></tr>
+  </table>
+  </div>
+  <p>Nothing is flagged unless the index has at least <b>30 samples</b> in the window. A sounding
+  enters the climatology with at least eight levels; its moisture indices (precipitable water, wet-bulb zero, K and
+  Totals) count only with a real surface dewpoint, dewpoints reported up to 500 hPa and on ≥60% of the levels below
+  it — gaps are never filled with invented data, and calm no-CAPE days count as ECAPE
+  zeros rather than being skipped, so the percentiles describe all days, not just convective ones.</p>
+  <p>The <b>Climatology</b> button opens the annual curve for any ranked variable: shaded
+  25–75% and 10–90% bands, the median, red/blue record envelopes, and a gold dot marking the
+  sounding on display.</p>
+
+  <h2>5. The record watch</h2>
+  <p>Every hour, with each update of the mirror, every station's newest sounding is compared against its
+  climatology for the same time of year (±10 days) and synoptic hour. A station is flagged when a value falls
+  outside its own 5th–95th percentile; a record is a value that beats the station's stored extreme for
+  the date window, or over its whole archive (all-time), by a clear margin (10 m, 0.5 °C, 1 mm of
+  precipitable water, 2 m/s). A record needs at least 210 soundings in the window (ten years) and an all-time
+  record 420; a full sounding (16 levels or more, no gap over 100 hPa at the level, a 500 hPa height within 60 m
+  of the hydrostatic one); and it is no more than 36 hours old. A record-low dewpoint is not claimed under 5%
+  relative humidity, which older sondes could not report. A sounding with any value outside what is physically
+  possible, or far past the station's whole archive, is a garbled report and none of it is flagged. The <b>★ Records</b> button on the map (its badge
+  counts the stations that set a record in the last 48 h) opens the record watch: an interactive map, where
+  stars are records (gold for all-time, red or blue for a warm or cold record for the date) and dots are the
+  other flagged stations, beside a ranked list, most
+  extreme first, of every flagged station with its values, percentiles and the marks it broke. Filters narrow
+  both to a variable group, a direction (warm/high or cold/low), records only, and how recently the station
+  launched (24 h, 48 h, any). A record stands until the station launches again, so a quiet station can carry a
+  days-old record; the age filter keeps those out of the default view. Clicking a station opens its sounding,
+  and the Records table there lists what stands and what this sounding broke. <b>Download map</b> saves a
+  labelled snapshot as an image: record-holders launched within 48 h of the newest sounding are starred and
+  labelled with their launch time and marks, older record-holders show as faded stars without a label, and the
+  remaining flagged stations are context dots. Humidity is the least homogeneous part of the archive: older
+  humidity sensors, and the limits on the dew-point depression the old TEMP code could report, make the dry tail of early
+  decades unreliable, so treat a low-dewpoint record set against an early year with care.</p>
+
+  <h2>6. The code</h2>
+  <p>The repository is a plain GitHub Pages site — what you're reading and what runs in your browser
+  are the same files.
+  <a href="https://github.com/scorvec/scorvec.github.io" target="_blank" rel="noopener">Browse the
+  repository →</a></p>
+
+  <div class="table-wrap">
+  <table>
+    <tr><th>File</th><th>What it does</th></tr>
+    <tr><td><a href="https://github.com/scorvec/scorvec.github.io/blob/main/scripts/skewt/skewt_wasm.cpp" target="_blank" rel="noopener"><code>skewt_wasm.cpp</code></a></td>
+        <td>The single source of truth for the physics: a C++ wrapper over SHARPlib, compiled to
+        WebAssembly for the browser and natively for the climatology.</td></tr>
+    <tr><td><a href="https://github.com/scorvec/scorvec.github.io/blob/main/skewt/app.js" target="_blank" rel="noopener"><code>app.js</code></a></td>
+        <td>The entire client: source fallback and parsers, the WASM bridge, and every chart drawn
+        on canvas.</td></tr>
+    <tr><td><a href="https://github.com/scorvec/scorvec.github.io/blob/main/scripts/skewt/build_climo.py" target="_blank" rel="noopener"><code>build_climo.py</code></a></td>
+        <td>Per-station climatology from the full IGRA record, with the quality gates.</td></tr>
+    <tr><td><a href="https://github.com/scorvec/scorvec.github.io/blob/main/scripts/skewt/flag_anomalies.py" target="_blank" rel="noopener"><code>flag_anomalies.py</code></a></td>
+        <td>The record watch: compares each new sounding to its station's climatology.</td></tr>
+    <tr><td><a href="https://github.com/scorvec/scorvec.github.io/blob/main/scripts/skewt/mirror_soundings.py" target="_blank" rel="noopener"><code>mirror_soundings.py</code></a>
+        &middot; <a href="https://github.com/scorvec/scorvec.github.io/blob/main/scripts/skewt/archive_days.py" target="_blank" rel="noopener"><code>archive_days.py</code></a></td>
+        <td>Mirrors recent IEM, ECCC MSC Datamart and WMO WIS 2.0 launches, lists the stations NOAA IGRA v2's daily update refreshed, and bundles complete UTC days of the IEM launches into the permanent archive.</td></tr>
+    <tr><td><a href="https://github.com/scorvec/scorvec.github.io/blob/main/.github/workflows/skewt-data.yml" target="_blank" rel="noopener"><code>skewt-data.yml</code></a></td>
+        <td>The scheduled job: mirror → archive → flag → publish, hourly.</td></tr>
+  </table>
+  </div>
+  <p>The data lives on orphan branches served CORS-open:
+  <a href="https://github.com/scorvec/scorvec.github.io/tree/skewt-data" target="_blank" rel="noopener"><code>skewt-data</code></a> (latest soundings),
+  <a href="https://github.com/scorvec/scorvec.github.io/tree/skewt-archive" target="_blank" rel="noopener"><code>skewt-archive</code></a> (day bundles) and
+  <a href="https://github.com/scorvec/scorvec.github.io/tree/skewt-climo" target="_blank" rel="noopener"><code>skewt-climo</code></a> (per-station climatology).</p>
+
+  <h2>7. Limitations</h2>
+  <ul>
+    <li><b>Not for operational use</b> — this is a personal research tool.</li>
+    <li>Climatology covers active stations; long-closed sites have no percentiles. Launches more
+      than 3 hours from 00Z and 12Z, including stations that launch only at 06Z or 18Z, are not ranked.</li>
+    <li>ECAPE/SHIP climatologies rest on fewer samples than level diagnostics, because they demand
+      complete quality-gated soundings.</li>
+    <li>Historical soundings are coarser because the data is — a 1960 hodograph has fewer levels,
+      not worse rendering.</li>
+  </ul>
+
+  <p style="margin-top:2rem"><a href="./" class="cta">← Open the explorer</a></p>
+</main>
+
+<footer id="credits">
+  Built by Claude (Anthropic's Claude Fable 5), directed by Shawn Corvec. Physics by
+  <a href="https://github.com/keltonhalbert/SHARPlib" target="_blank" rel="noopener">SHARPlib</a>
+  (K. Halbert, NWS SPC lineage). Data from NOAA/NWS SPC; the Iowa Environmental Mesonet (IEM), Iowa State
+  University; Data Source: Environment and Climate Change Canada (MSC Datamart), under the
+  <a href="https://eccc-msc.github.io/open-data/licence/readme_en/" target="_blank" rel="noopener">ECCC Data Servers End-use Licence</a>;
+  the WMO WIS 2.0 Global Cache (AWS Open Data), core data under the WMO Unified Data Policy,
+  with the originating national meteorological services credited per sounding; and NOAA National Centers
+  for Environmental Information, Integrated Global Radiosonde Archive v2 (IGRA). Aircraft profiles from
+  <a href="https://madis.ncep.noaa.gov/" target="_blank" rel="noopener">NOAA MADIS</a> (48 hours old or more) and the WMO WIS 2.0 Global Cache.
+  Forecasts: NOAA's HRRR; the ECMWF IFS control from <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data" target="_blank" rel="noopener">ECMWF
+  open data</a> (CC BY 4.0, modified); and the GDPS, Data Source: Environment and Climate Change Canada. Map: Leaflet, Esri Dark Gray Canvas
+  (&copy; Esri, OpenStreetMap contributors). Not for operational use.
+</footer>
+<!-- sf:start -->
+<footer class="sf sf--dark">
+  <div class="sf-in">
+    <p class="sf-disclaimer" role="note">This is not an operationally supported site. It is constantly being updated and improved by AI agents, with little human input. Products do not update in real time, may be delayed or break often, have not been checked for accuracy, and should not be relied on.</p>
+    <div class="sf-group">
+      <p class="sf-h" role="heading" aria-level="2">This site</p>
+      <ul>
+        <li><a href="/">Home</a></li>
+        <li><a href="/topics/">Explainers</a></li>
+        <li><a href="/guides/">Methods</a></li>
+        <li><a href="/stats.html">Visitor stats</a></li>
+      </ul>
+      <p class="sf-cite"><b>Using something from this site?</b> Please credit Shawn Corvec, scorvec.com, with a link to the page, and the data sources it names. <a href="/about.html#cite">How to cite</a></p>
+    </div>
+    <div class="sf-group sf-group--me">
+      <p class="sf-h" role="heading" aria-level="2">Shawn Corvec</p>
+      <ul>
+        <li><a href="/about.html">About</a></li>
+        <li><a href="/research.html">Publications</a></li>
+        <li><a href="https://github.com/scorvec" rel="noopener">GitHub</a></li>
+        <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/" rel="noopener">LinkedIn</a></li>
+        <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en" rel="noopener">Google Scholar</a></li>
+      </ul>
+      <p class="sf-contact">Questions or corrections? Contact me at <a href="mailto:shawn@scorvec.com">shawn@scorvec.com</a></p>
+    </div>
+  </div>
+</footer>
+<!-- sf:end -->
+</body>
+</html>

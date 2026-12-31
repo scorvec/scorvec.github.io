@@ -1,0 +1,70 @@
+name: ERSST and OISST study figures (dispatch)
+
+# The five figures and the numbers of ersst-oisst.html (scripts/sst/ersst_oisst.py, and ersst_oisst_others.py for the
+# records of other groups), committed to studies/ersst-oisst.
+# The page is a static study: run this only to rebuild it.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  MPLBACKEND: Agg
+  PYTHONUNBUFFERED: '1'
+
+jobs:
+  figures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts
+            studies/ersst-oisst
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: pip install --quiet -r scripts/sst/requirements-sst.txt
+      - name: Fetch the records
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p data && cd data
+          psl=https://downloads.psl.noaa.gov/Datasets
+          curl -sSfL --retry 3 --max-time 1200 -o oisst.nc $psl/noaa.oisst.v2.highres/sst.mon.mean.nc &
+          big=$!
+          curl -sSfL --retry 3 --max-time 600 -o ersst6.nc $psl/noaa.ersst.v6/sst.mnmean.nc
+          curl -sSfL --retry 3 --max-time 600 -o ersst5.nc $psl/noaa.ersst.v5/sst.mnmean.nc
+          curl -sSfL --retry 3 --max-time 900 -o cobe2.nc $psl/COBE2/sst.mon.mean.nc
+          curl -sSfL --retry 3 --max-time 300 -o hadsst4.nc https://www.metoffice.gov.uk/hadobs/hadsst4/data/data/HadSST.4.2.0.0_median.nc
+          mkdir amsr2
+          rss=https://data.remss.com/amsr2/ocean/L3/v08.2/monthly
+          for m in $(for y in $(seq 2012 2026); do echo "$y-09 $y-10"; done); do
+            curl -sSfL --retry 3 --max-time 120 -o "amsr2/$m.nc" "$rss/RSS_AMSR2_ocean_L3_monthly_${m}_v08.2.nc"
+          done
+          cp ../studies/ersst-oisst/{tao,giops}.csv .
+          gh release download mur-series-v1 -R "$GITHUB_REPOSITORY" -p nino34_series.json -O mur.json
+          gh release download sst-records-v1 -R "$GITHUB_REPOSITORY" -p hadisst.npz
+          wait $big
+          ls -la
+      - name: Draw the figures
+        run: python scripts/sst/ersst_oisst.py --data data --out studies/ersst-oisst
+      - name: Compare the records of other groups
+        run: python scripts/sst/ersst_oisst_others.py --data data --out studies/ersst-oisst
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --sparse studies/ersst-oisst
+          git diff --cached --quiet && exit 0
+          git commit -m "ERSST and OISST study: figures"
+          for i in 1 2 3 4 5; do
+            git push origin HEAD:main && exit 0
+            git fetch origin main && git merge --no-edit origin/main || exit 1
+            sleep $((i * 5))
+          done
+          exit 1

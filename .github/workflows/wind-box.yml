@@ -1,0 +1,53 @@
+name: Ensemble wind over a box
+
+# Study input: one IFS-ENS and one AIFS-ENS run's 10 m wind speed and rain over a box, with the wind of the weeks before
+# (scripts/mjo/src/ens_wind_box.py, Google Cloud mirror). Artifacts only. Dispatch only.
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: 00 UTC run, YYYYMMDD
+        required: true
+      box:
+        description: west east south north
+        default: '60 95 -15 2.5'
+
+permissions:
+  contents: read
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+  ECMWF_SOURCES: google
+  ECMWF_MULTISOURCE: "0"
+  ERA5_STORE: /tmp/era5_store   # scratch on the runner (scripts/lib/localdirs.py)
+  MJO_CACHE: /tmp/mjo_cache
+
+jobs:
+  wind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [ifs, aifs-ens]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/mjo
+            scripts/ecmwf
+            scripts/lib
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: pip install -r scripts/mjo/requirements-mjo.txt
+      - working-directory: scripts/mjo
+        env:
+          BOX: ${{ inputs.box }}
+          RUN: ${{ inputs.run }}
+        run: python src/ens_wind_box.py --model ${{ matrix.model }} --run "$RUN" --box $BOX --out wind.npz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windbox-${{ matrix.model }}
+          path: scripts/mjo/wind.npz
+          retention-days: 7

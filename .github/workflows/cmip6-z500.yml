@@ -1,0 +1,114 @@
+name: CMIP6 500 hPa height, global (static tables)
+
+# Monthly 500 hPa height, 90S-90N, of the ENSO-impact study's CMIP6 members (scripts/sst/cmip6_z500.py): one job per model
+# streams Amon zg from the Pangeo CMIP6 archive on Google Cloud (anonymous) and keeps the one level on a 2.5-degree grid.
+# The per-model tables go to release cmip6-z500-v1; `models: X` re-extracts one of them. A validation run
+# (max_members > 0) keeps them as artifacts only. Dispatch only.
+on:
+  workflow_dispatch:
+    inputs:
+      models:
+        description: "Models, comma-separated (empty: all 16)"
+        default: ""
+      max_members:
+        description: "Members per model, for a validation run (0: all)"
+        default: "0"
+      forced:
+        description: "The forced runs of cmip6_forced_members.csv (amip, DCPP-C) instead"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cmip6-z500
+  cancel-in-progress: false
+
+env:
+  REL: cmip6-z500-v1
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      models: ${{ steps.m.outputs.models }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/sst/reference/cmip6_enso_members.csv
+            scripts/sst/reference/cmip6_forced_members.csv
+          sparse-checkout-cone-mode: false
+      - id: m
+        env:
+          MODELS: ${{ inputs.models }}
+          FORCED: ${{ inputs.forced }}
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'EOF'
+          import csv, json, os
+          forced = os.environ["FORCED"] == "true"
+          with open(f"scripts/sst/reference/cmip6_{'forced' if forced else 'enso'}_members.csv") as fh:
+              have = sorted({r["source_id"] for r in csv.DictReader(fh) if forced or r["zg"] == "True"})
+          want = [m.strip() for m in os.environ["MODELS"].split(",") if m.strip()] or have
+          if set(want) - set(have):
+              raise SystemExit(f"not in the member list: {sorted(set(want) - set(have))}")
+          print("models=" + json.dumps(want))
+          EOF
+
+  extract:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        model: ${{ fromJSON(needs.plan.outputs.models) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/pip
+          key: pip-cmip6-${{ runner.os }}-${{ hashFiles('scripts/sst/requirements-sst.txt') }}
+          restore-keys: |
+            pip-cmip6-${{ runner.os }}-
+      - name: Install
+        run: |
+          pip install -r scripts/sst/requirements-sst.txt
+          pip install dask zarr cftime "gcsfs==2026.5.0"   # the Pangeo zarr stores on Google Cloud
+      - name: Extract ${{ matrix.model }}
+        env:
+          MODEL: ${{ matrix.model }}
+          MAX_MEMBERS: ${{ inputs.max_members }}
+          FORCED: ${{ inputs.forced && '--forced' || '' }}
+        run: python scripts/sst/cmip6_z500.py --model "$MODEL" --out z500 --max-members "$MAX_MEMBERS" --workers 2 $FORCED
+      - uses: actions/upload-artifact@v7
+        with:
+          name: z500-${{ matrix.model }}
+          path: z500/z500_*.npz
+          retention-days: 7
+
+  release:
+    needs: extract
+    if: ${{ !cancelled() && inputs.max_members == '0' }}   # also after a failed model: the others reach the release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: z500-*
+          path: z500
+          merge-multiple: true
+      - name: Into the release
+        run: |
+          gh release view "$REL" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$REL" \
+            --repo "$GITHUB_REPOSITORY" --latest=false --title "CMIP6 500 hPa height tables" \
+            --notes "Monthly 500 hPa height of 147 CMIP6 historical runs (16 models), 1949-12 to 2014-12, 2.5 degrees, 90S-90N."
+          gh release upload "$REL" z500/z500_*.npz --repo "$GITHUB_REPOSITORY" --clobber

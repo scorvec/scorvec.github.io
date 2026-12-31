@@ -1,0 +1,72 @@
+{
+ "oisst": {
+  "now": 0.54,
+  "past_max": 0.19,
+  "past_max_year": 2012,
+  "past_sd": 0.1,
+  "years": "1991-2025",
+  "record": 3.18,
+  "ersst6": 2.64
+ },
+ "ersst5": {
+  "now": 0.5,
+  "past_max": 0.24,
+  "past_max_year": 2002,
+  "past_sd": 0.09,
+  "years": "1991-2025",
+  "record": 3.14,
+  "ersst6": 2.64
+ },
+ "hadsst4": {
+  "now": 0.5,
+  "past_max": 0.3,
+  "past_max_year": 2012,
+  "past_sd": 0.12,
+  "years": "1991-2025",
+  "record": 3.09,
+  "ersst6": 2.59,
+  "oisst_same_boxes": 3.09,
+  "boxes_of_20": [
+   17,
+   18,
+   18
+  ]
+ },
+ "cobe2": {
+  "now": 0.26,
+  "past_max": 0.3,
+  "past_max_year": 2002,
+  "past_sd": 0.14,
+  "years": "1991-2025",
+  "record": 2.91,
+  "ersst6": 2.64
+ },
+ "hadisst_sep_oct": {
+  "now": 0.2,
+  "past_max": 0.21,
+  "past_max_year": 1995,
+  "past_sd": 0.1,
+  "years": "1991-2025",
+  "record": 2.78,
+  "ersst6": 2.58,
+  "oisst": 3.13,
+  "less_oisst": -0.34,
+  "less_oisst_past_min": -0.25
+ },
+ "amsr2_sep_oct": {
+  "now": 0.92,
+  "past_max": 0.42,
+  "past_max_year": 2015,
+  "past_sd": 0.17,
+  "years": "2012-2025",
+  "record": 3.32,
+  "ersst6": 2.4,
+  "oisst": 2.93
+ },
+ "giops_november_temperature": {
+  "giops": 30.3,
+  "days": 25,
+  "oi": 30.03,
+  "ersst6": 29.53
+ }
+}

@@ -1,0 +1,457 @@
+<main>
+  <div class="page-header">
+    <h1>Stratosphere and the polar vortex</h1>
+    <p class="sub">The polar vortex in every model, from today to the season ahead: its strength, what is driving it and whether it is reaching the surface.</p>
+
+  </div>
+  <div class="ss-layout">
+    <aside class="ss-rail" id="rail" aria-label="Figures"></aside>
+    <section class="ss-main">
+      <div class="crumb"><div class="path" id="crumb"></div>
+        <div class="nav"><button type="button" id="prevBtn" title="previous (←)">&larr; prev</button><button type="button" id="nextBtn" title="next (→)">next &rarr;</button></div></div>
+      <div class="opts"><div class="controls" id="opts-a"></div><div class="controls" id="opts-b"></div><div class="controls" id="opts-c"></div></div>
+      <div class="stage" id="stage"></div>
+      <p class="cap" id="cap"></p>
+      <div id="about"></div>
+      <div class="chart-card-footer"><span class="chart-sources">ECMWF AIFS-ENS, AIFS single, IFS-ENS and IFS control open data: &copy;&nbsp;2026 European Centre for Medium-Range Weather Forecasts (ECMWF), source <a href="https://www.ecmwf.int">www.ecmwf.int</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC&nbsp;BY&nbsp;4.0</a>, modified; ECMWF does not accept any liability for errors or omissions in the data, their availability, or any loss or damage arising from their use &middot; ECCC GEPS and GDPS: Data Source: Environment and Climate Change Canada (MSC Datamart), under the <a href="https://eccc-msc.github.io/open-data/licence/readme_en/">ECCC Data Servers End-use Licence</a> &middot; NOAA GEFS and GFS &middot; NASA GMAO GEOS FP and MERRA-2 &middot; NCEP/NCAR Reanalysis 1 (NOAA PSL) &middot; ERA5: Copernicus Climate Change Service (C3S) / ECMWF, CC&nbsp;BY&nbsp;4.0; contains modified Copernicus Climate Change Service information 2026; neither the European Commission nor ECMWF is responsible for any use of this information &middot; updated each 00/12Z cycle (AIFS-ENS and AIFS single also 06/18Z)</span><span class="chart-updated" id="stage-stamp"></span></div>
+    </section>
+  </div>
+  <div class="lightbox" id="lightbox"><img alt=""></div>
+  <div class="dom-holder" id="dom-holder">
+    <div id="z10-member" hidden></div>
+    <!-- the wave driving against the ERA5 record: the heat-flux JSONs' "records" blocks (flux_records.py) -->
+    <div id="dom-fluxrec" class="card" hidden>
+      <div class="chips" id="frChips"></div>
+      <div id="frChart"></div>
+      <p class="fr-key" id="frKey"></p>
+      <p class="note" id="frNote"></p>
+    </div>
+    <!-- the wave compass: assets/sst/data/wave_compass_<model>.json (wave_compass.py), drawn by /assets/wave-compass.js -->
+    <div id="dom-compass" class="card wc-card" hidden>
+      <p class="wc-say" id="wcSay"></p>
+      <figure class="wc-fig">
+        <svg id="wcMap" viewBox="0 0 440 440" role="img" aria-label="The 500 hPa wave round the North Pole: the normal standing wave, this run's anomaly and the two added"></svg>
+        <figcaption class="wc-key"><span class="wc-k wc-k-normal"></span>normal wave <span class="wc-k wc-k-total"></span>this run <span class="wc-k wc-k-warm"></span><span class="wc-k wc-k-cool"></span>the anomaly, raising / lowering the heights <span class="wc-k wc-k-member"></span>each member&rsquo;s ridge</figcaption>
+      </figure>
+      <div class="wc-controls">
+        <label for="wcDay">Day</label><input type="range" id="wcDay" min="0" max="15" step="1" value="1"><span id="wcDate"></span>
+        <button type="button" class="pill" id="wcPlay" aria-pressed="false">Play</button>
+      </div>
+      <p class="wc-run" id="wcNote"></p>
+    </div>
+  </div>
+<template id="about-season">
+<p class="chart-sources">C3S seasonal systems of ECMWF, M&eacute;t&eacute;o-France, DWD, CMCC, ECCC, the UK Met Office and JMA: zonal wind at 10&nbsp;hPa, every member and day, from the Copernicus Climate Change Service (C3S) Climate Data Store; contains modified Copernicus Climate Change Service information 2026; neither the European Commission nor ECMWF is responsible for any use of it &middot; SEAS5 hindcast: the daily copy on AWS &middot; observed: MERRA-2 since 1980 and GEOS&nbsp;FP this season (NASA GMAO)</p>
+</template>
+<template id="about-vortex">
+<p class="chart-sources">ECMWF AIFS-ENS zonal wind and geopotential at 10/100&nbsp;hPa and temperature at 10&nbsp;hPa (open data, CC BY 4.0) &middot; ECMWF AIFS single, zonal wind and geopotential height at 10/100&nbsp;hPa and temperature at 10&nbsp;hPa (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; ECMWF IFS-ENS, all 50 perturbed members, 0.25&deg; (open data, CC&nbsp;BY&nbsp;4.0, from the Google Cloud mirror), zonal wind and geopotential height at 10/100&nbsp;hPa and temperature at 10&nbsp;hPa, and the IFS control&rsquo;s &middot; NOAA GEFS (30 members + control, 0.5&deg;, AWS Open Data) &middot; NASA GMAO GEOS FP forecasts and analyses (NCCS OPeNDAP) &middot; ECCC GEPS (20 members + control) and GDPS (Data Source: Environment and Climate Change Canada (MSC Datamart), under the <a href="https://eccc-msc.github.io/open-data/licence/readme_en/">ECCC Data Servers End-use Licence</a>) &middot; reference: MERRA-2 1980&ndash;2026 day-of-year 10th&ndash;90th percentiles (NASA GMAO) &middot; updated daily &middot; MERRA-2: Gelaro et al. 2017, <i>J. Climate</i> 30, 5419&ndash;5454</p>
+</template>
+<template id="about-upperstrat">
+<p class="chart-sources">NOAA GFS (0.25&deg;) and GEFS (0.5&deg;, gec00 + gep01&ndash;30), 00Z and 12Z, from the NOAA open-data buckets on AWS &middot; ECCC GDPS 15&nbsp;km, 00Z and 12Z, MSC Datamart &middot; NASA GMAO GEOS FP forecast and assimilation (NCCS OPeNDAP) &middot; MERRA-2 and MERRA-2 GMI (NASA GMAO) &middot; the field at the run&rsquo;s own hour at each 24-hour step &middot; updated twice a day: after the four 00Z runs (early afternoon UTC), and after the 12Z runs of GFS, GDPS and GEFS (evening UTC), with GEOS FP staying on its 00Z forecast; the compare-all maps, which need every model at the same valid time, keep the 00Z set &middot; MERRA-2: Gelaro et al. 2017, <i>J. Climate</i> 30, 5419&ndash;5454</p>
+</template>
+<template id="about-t10">
+<p class="chart-sources">ECMWF AIFS-ENS, AIFS single, IFS-ENS and IFS control open data (CC&nbsp;BY&nbsp;4.0), Google Cloud mirror &middot; NOAA GEFS (AWS Open Data) &middot; ECCC GEPS (MSC Datamart) &middot; ERA5 monthly means, Copernicus Climate Change Service (Hersbach et al. 2020)</p>
+</template>
+<template id="about-z10m">
+<p class="chart-sources">ECMWF AIFS-ENS and IFS-ENS open data (CC&nbsp;BY&nbsp;4.0), Google Cloud mirror &middot; NOAA GEFS (AWS Open Data) &middot; ECCC GEPS (MSC Datamart) &middot; normal: ERA5 1991&ndash;2020, Copernicus Climate Change Service (Hersbach et al. 2020)</p>
+</template>
+<template id="about-verify">
+<p class="chart-sources">The run records of the polar vortex, heat-flux and AO items (ECMWF AIFS-ENS, IFS-ENS and IFS control open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror; NOAA GEFS, AWS Open Data; ECCC GEPS, MSC Datamart) &middot; GEOS FP analyses (NASA GMAO, NCCS OPeNDAP)</p>
+</template>
+<template id="about-vshape">
+<p class="chart-sources">ECMWF AIFS-ENS, AIFS single, IFS-ENS and IFS control open data (CC&nbsp;BY&nbsp;4.0), Google Cloud mirror &middot; NOAA GEFS (AWS Open Data) &middot; ECCC GEPS (MSC Datamart) &middot; the edge from MERRA-2 (NASA GMAO; Gelaro et al. 2017, <i>J. Climate</i> 30, 5419&ndash;5454) &middot; Seviour, Mitchell and Gray 2013, <i>Geophys. Res. Lett.</i> 40, 5268&ndash;5273</p>
+</template>
+<template id="about-vwinds">
+<p class="chart-sources">ECMWF AIFS-ENS, mean of the 50 perturbed members; analysis frame from the control (open data, CC&nbsp;BY&nbsp;4.0) &middot; ECMWF IFS-ENS, all 50 perturbed members, 0.25&deg; (open data, CC&nbsp;BY&nbsp;4.0, from the Google Cloud mirror), mean of the 50; analysis frame from the IFS control &middot; the IFS control itself, one run &middot; the AIFS-ENS control and ECMWF AIFS single (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror), one run each &middot; NOAA GEFS, 0.5&deg; (AWS Open Data) and ECCC GEPS, 0.5&deg; (MSC Datamart, ECCC Data Servers End-use Licence), mean of all members; analysis frames from the controls &middot; 10 and 100&nbsp;hPa speed of the mean wind shaded, barbs of the mean wind overlaid, red contour u&nbsp;=&nbsp;0 &middot; fixed colour scale &middot; analysis plus 12-hourly steps to day&nbsp;15 &middot; updated each 00/12Z cycle</p>
+</template>
+<template id="about-epflux">
+<p class="chart-sources">NOAA GEFS (Global Ensemble Forecast System), control + 30 perturbed members, 0.5&deg;, u, v and T at 31 levels 1000&ndash;1&nbsp;hPa from NOAA&rsquo;s open data on AWS (noaa-gefs-pds; public domain) &middot; per-member fluxes averaged &middot; QG E&ndash;P flux, wavenumbers 1&ndash;3, zonal-mean static stability, below-ground levels masked from surface pressure &middot; analysis plus daily steps to day&nbsp;15 &middot; updated each 00/12Z cycle &middot; ECMWF AIFS-SUBS v0.1 (beta, weights CC&nbsp;BY&nbsp;4.0), run for this site from ECMWF open data, 18 levels 1000&ndash;2&nbsp;hPa, weekly means, updated daily &middot; Edmon, Hoskins &amp; McIntyre 1980, <i>J. Atmos. Sci.</i> 37, 2600&ndash;2616 &middot; Jucker 2021, <i>Atmos. Sci. Lett.</i> 22, e1020 &middot; Charney &amp; Drazin 1961, <i>J. Geophys. Res.</i> 66, 83&ndash;109 &middot; MERRA-2: Gelaro et al. 2017, <i>J. Climate</i> 30, 5419&ndash;5454</p>
+</template>
+<template id="about-waves">
+<p class="chart-sources">ECMWF AIFS-ENS, 50 perturbed members (open data, CC&nbsp;BY&nbsp;4.0), 500, 100 and 10&nbsp;hPa, analysis to day&nbsp;15 &middot; ECMWF IFS-ENS, all 50 perturbed members, 0.25&deg; (open data, CC&nbsp;BY&nbsp;4.0, from the Google Cloud mirror), the same levels and steps, and the IFS control&rsquo;s &middot; ECMWF AIFS single (open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror), one run &middot; NOAA GEFS (AWS Open Data) and ECCC GEPS (MSC Datamart, ECCC Data Servers End-use Licence), 0.5&deg;, every member &middot; zonal wavenumber-1 and -2 Fourier components of geopotential height &middot; normal standing wave: ERA5 1991&ndash;2020 (WeatherBench2 for 500/100&nbsp;hPa, ERA5 ARCO for 10&nbsp;hPa) &middot; polar stereographic &middot; updated each 00/12Z cycle. Wave-2 added 2026-10-20. Corrected 2026-09-27: the wave&rsquo;s phase against the normal had been read 180&deg; off, because the forecast and normal grids start at different longitudes; the amplitude ratio was never affected. &middot; ERA5: Hersbach et al. 2020, <i>Q. J. R. Meteorol. Soc.</i> 146, 1999&ndash;2049 (C3S, CC&nbsp;BY&nbsp;4.0; contains modified Copernicus Climate Change Service information 2026)</p>
+</template>
+<template id="about-mbudget">
+<p class="chart-sources">NASA GMAO GEOS FP (NCCS OPeNDAP): assimilation <code>inst3_3d_asm_Np</code> u, v, T and &omega; every 3&nbsp;h on 200&ndash;0.1&nbsp;hPa at 1&deg;&nbsp;&times;&nbsp;1.25&deg;; <code>tavg3_3d_udt_Nv</code> gravity-wave drag and analysis-increment tendencies, all eight 3-hourly windows of each day on the model's pure-pressure levels; 00Z forecast <code>inst3_3d_asm_Np</code> to 240&nbsp;h &middot; MERRA-2 GMI replay (NASA GMAO) for the normals &middot; updated daily &middot; Haynes et al. 1991, <i>J. Atmos. Sci.</i> 48, 651&ndash;678 &middot; Andrews, Holton &amp; Leovy 1987, <i>Middle Atmosphere Dynamics</i>, Academic Press &middot; Wilks 2016, <i>Bull. Amer. Meteor. Soc.</i> 97, 2263&ndash;2273 &middot; Benjamini &amp; Hochberg 1995, <i>J. R. Stat. Soc. B</i> 57, 289&ndash;300 &middot; MERRA-2: Gelaro et al. 2017, <i>J. Climate</i> 30, 5419&ndash;5454</p>
+</template>
+<template id="about-telecon">
+<p class="chart-sources">ECMWF AIFS-ENS, AIFS single, IFS-ENS and IFS control open data (CC&nbsp;BY&nbsp;4.0), Google Cloud mirror &middot; NOAA GEFS (AWS Open Data) &middot; ECCC GEPS (MSC Datamart) &middot; ERA5 (Copernicus Climate Change Service) via WeatherBench&nbsp;2 &middot; patterns from NCEP/NCAR Reanalysis 1 (NOAA PSL)</p>
+</template>
+<template id="about-z100">
+<p class="chart-sources">ECMWF AIFS-ENS, AIFS single, IFS-ENS and IFS control open data (CC&nbsp;BY&nbsp;4.0), Google Cloud mirror &middot; NOAA GEFS (AWS Open Data) &middot; ECCC GEPS (MSC Datamart) &middot; ERA5 (Copernicus Climate Change Service) via WeatherBench&nbsp;2</p>
+</template>
+<template id="about-pdescent">
+<p class="chart-sources">ECMWF IFS-ENS and IFS control open data (CC&nbsp;BY&nbsp;4.0), Google Cloud mirror &middot; NOAA GEFS (AWS Open Data, pgrb2b) &middot; NASA GMAO GEOS FP analyses (NCCS OPeNDAP) &middot; Andrews, Holton and Leovy 1987, <i>Middle Atmosphere Dynamics</i></p>
+</template>
+<template id="about-dwatch">
+<p class="chart-sources">ECMWF AIFS-ENS and IFS-ENS open data (CC&nbsp;BY&nbsp;4.0), Google Cloud mirror &middot; NOAA GEFS (AWS Open Data) &middot; ECCC GEPS (MSC Datamart) &middot; NASA GMAO MERRA-2 and GEOS FP &middot; ERA5 (Copernicus Climate Change Service; Hersbach et al. 2020) via WeatherBench&nbsp;2 &middot; Edmon et al. 1980 &middot; Andrews et al. 1987 &middot; Freedman and Lane 1983 &middot; Benjamini and Hochberg 1995</p>
+</template>
+<template id="about-polarcap">
+<p class="chart-sources">ECMWF AIFS-ENS, AIFS single, IFS-ENS and IFS control open data (CC&nbsp;BY&nbsp;4.0), Google Cloud mirror &middot; NOAA GEFS (AWS Open Data) &middot; ECCC GEPS (MSC Datamart) &middot; ERA5 (Copernicus Climate Change Service; Hersbach et al. 2020) via WeatherBench&nbsp;2</p>
+</template>
+<template id="about-fdrip">
+<p class="chart-sources">ECCC GEPS (MSC Datamart), NOAA GEFS (AWS Open Data), ECMWF AIFS-ENS open data (CC&nbsp;BY&nbsp;4.0), ECMWF IFS-ENS open data, all 50 perturbed members, and the IFS control, 0.25&deg; (CC&nbsp;BY&nbsp;4.0, Google Cloud mirror), ECMWF AIFS single open data (CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; observed: NASA GMAO GEOS FP analyses (NCCS OPeNDAP), the measured GEOS FP&ndash;MERRA-2 offset removed &middot; scale: MERRA-2 1980&ndash;2026 (NASA GMAO) &middot; days 1&ndash;35: each GEPS extended run and each GEFS 00Z run; days 1&ndash;15: each cycle (AIFS-ENS and GEFS at 00, 06, 12 and 18Z, the others at 00 and 12Z) &middot; MERRA-2: Gelaro et al. 2017, <i>J. Climate</i> 30, 5419&ndash;5454</p>
+</template>
+<template id="about-fluxrec">
+<p class="chart-sources">The heat-flux runs of the item above (ECMWF AIFS-ENS, IFS-ENS and IFS control open data, CC&nbsp;BY&nbsp;4.0, Google Cloud mirror; NOAA GEFS; ECCC GEPS) &middot; ERA5 (Copernicus Climate Change Service; Hersbach et al. 2020) via WeatherBench&nbsp;2 and ARCO-ERA5</p>
+</template>
+<template id="about-compass">
+<p class="chart-sources">ECMWF AIFS-ENS and IFS-ENS open data (CC&nbsp;BY&nbsp;4.0, Google Cloud mirror) &middot; NOAA GEFS (AWS Open Data) &middot; ECCC GEPS (MSC Datamart, ECCC Data Servers End-use Licence) &middot; ERA5 (Copernicus Climate Change Service; Hersbach et al. 2020) via WeatherBench&nbsp;2 &middot; coastlines: Natural Earth &middot; Charney, J. G., and P. G. Drazin, 1961: Propagation of planetary-scale disturbances from the lower into the upper atmosphere, <i>J. Geophys. Res.</i> 66, 83&ndash;109 &middot; Garfinkel, C. I., D. L. Hartmann and F. Sassi, 2010: Tropospheric precursors of anomalous Northern Hemisphere stratospheric polar vortices, <i>J. Climate</i> 23, 3282&ndash;3299 &middot; Smith, K. L., and P. J. Kushner, 2012: Linear interference and the initiation of extratropical stratosphere&ndash;troposphere interactions, <i>J. Geophys. Res.</i> 117, D13107 &middot; updated with each ensemble&rsquo;s run</p>
+</template>
+<template id="about-heatflux">
+<p class="chart-sources">ECMWF AIFS-ENS, 50 perturbed members + control, v and T at 100&nbsp;hPa, daily to day 15 (open data, CC&nbsp;BY&nbsp;4.0) &middot; ECMWF IFS-ENS, all 50 perturbed members, 0.25&deg; (open data, CC&nbsp;BY&nbsp;4.0, from the Google Cloud mirror), and the IFS control, v and T at 100&nbsp;hPa, daily to day 15 &middot; ECCC GEPS 00Z extended run, 20 perturbed members + control, 0.5&deg;, days 1&ndash;35 (MSC Datamart) &middot; NOAA GEFS 00Z, 30 perturbed members + control, 0.5&deg;, days 1&ndash;35 (NOAA Open Data Dissemination, AWS) &middot; zonal wavenumbers 1&ndash;72 &middot; climatology: ERA5 1991&ndash;2020, 00 and 12&nbsp;UTC, &plusmn;15-day window (WeatherBench2 1.5&deg; to 2022, ARCO-ERA5 0.25&deg; after; Copernicus Climate Change Service, CC&nbsp;BY&nbsp;4.0; contains modified Copernicus Climate Change Service information 2026) &middot; model errors: each model&rsquo;s archived runs against ERA5, block bootstrap, Benjamini&ndash;Hochberg FDR 10&nbsp;% &middot; analysed tail: the AIFS control&rsquo;s step-0 fields, the day&rsquo;s analyses averaged &middot; updated each AIFS-ENS 00/06/12/18Z cycle, each GEPS extended run and each GEFS 00Z run &middot; Polvani &amp; Waugh 2004, <i>J. Climate</i> 17, 3548&ndash;3554 &middot; ERA5: Hersbach et al. 2020, <i>Q. J. R. Meteorol. Soc.</i> 146, 1999&ndash;2049 &middot; Benjamini &amp; Hochberg 1995, <i>J. R. Stat. Soc. B</i> 57, 289&ndash;300</p>
+</template>
+</main>
+<template id="about-vortex35">
+<p class="chart-sources">NOAA GEFS extended ensemble and GEFSv12 reforecast (AWS open data) &middot; Environment and Climate Change Canada, GEPS extended ensemble (MSC Datamart; Data Source: Environment and Climate Change Canada, <a href="https://eccc-msc.github.io/open-data/licence/readme_en/">ECCC Data Servers End-use Licence</a>) and the ECMWF S2S GEPS reforecasts &middot; ECMWF AIFS-SUBS v0.1 (beta; weights CC&nbsp;BY&nbsp;4.0), run for this site from ECMWF IFS open-data analyses (&copy;&nbsp;2026 ECMWF, <a href="https://www.ecmwf.int">www.ecmwf.int</a>, CC&nbsp;BY&nbsp;4.0), not an ECMWF forecast &middot; ERA5 (Copernicus C3S) &middot; ERA5: Hersbach et al. 2020, <i>Q. J. R. Meteorol. Soc.</i> 146, 1999&ndash;2049 (C3S, CC&nbsp;BY&nbsp;4.0; contains modified Copernicus Climate Change Service information 2026)</p>
+</template>
+<template id="about-vloop35">
+<p class="chart-sources">NOAA GEFS extended ensemble and GEFSv12 reforecast (AWS open data) &middot; Environment and Climate Change Canada, GEPS extended ensemble (MSC Datamart; Data Source: Environment and Climate Change Canada, <a href="https://eccc-msc.github.io/open-data/licence/readme_en/">ECCC Data Servers End-use Licence</a>) and the ECMWF S2S GEPS reforecasts &middot; ERA5 (Copernicus C3S) &middot; ERA5: Hersbach et al. 2020, <i>Q. J. R. Meteorol. Soc.</i> 146, 1999&ndash;2049 (C3S, CC&nbsp;BY&nbsp;4.0; contains modified Copernicus Climate Change Service information 2026)</p>
+</template>
+<script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebPage",
+      "name": "Stratosphere and the polar vortex: sudden stratospheric warming forecast, E-P flux, eddy heat flux and every warming since 1980",
+      "url": "https://scorvec.com/stratosphere.html",
+      "description": "Every stratosphere product on the site, from analyses to the season: daily AIFS-ENS, IFS-ENS and GEFS forecasts of the stratospheric polar vortex (zonal-mean wind at 60N 10 and 100 hPa, polar-cap height), GEFS E-P flux and wave driving to 1 hPa, stationary wave-1 and the 100 hPa eddy heat flux, with a MERRA-2 catalogue of every major sudden stratospheric warming since 1980, dripping-paint composites and their surface impacts.",
+      "isPartOf": {"@type": "WebSite", "name": "Shawn Corvec", "url": "https://scorvec.com/"},
+      "author": {"@id": "https://scorvec.com/#person"},
+      "about": [
+        {"@type": "Thing", "name": "Sudden stratospheric warming", "sameAs": "https://en.wikipedia.org/wiki/Sudden_stratospheric_warming"},
+        {"@type": "Thing", "name": "Polar vortex", "sameAs": "https://en.wikipedia.org/wiki/Polar_vortex"},
+        {"@type": "Thing", "name": "Eliassen-Palm flux"}
+      ]
+    }
+    </script>
+<script src="/assets/strat_nav.js"></script>
+<script src="/assets/frames_root.js"></script>
+<script src="/assets/graticule.js"></script>
+<script src="/assets/member_view.js"></script>
+<script>
+// old deep links to the drips' days 1-15 models, which moved when the drips were split by range
+(function () { var m = location.hash.match(/^#fdrip\/(aifs|ifs)(\/|$)/);
+  if (m) history.replaceState(null, "", location.pathname + location.search + "#fdrip15/" + m[1]); })();
+window.STAGE = {
+  many: 4,   // on a phone the five models are one menu
+  guide: "/guides/stratosphere.html",
+  // the wave-1 maps became one product with wave-2; the polar-cap heights are the NAM; the record and background
+  // charts have a page of their own
+  aliases: {descent: "/ssw.html#surface", wave1: "waves/1", s5vortex: "season/daily", s5ssw: "season", s5cap: "season", c3svortex: "season", c3svdaily: "season/daily",
+            qbo: "/strat-record.html#qbo", qbozl: "/strat-record.html#qbozl", bdc: "/strat-record.html#bdc", tape: "/strat-record.html#tape", aoa: "/strat-record.html#aoa", shwinters: "/strat-record.html#shwinters", shssw: "/strat-record.html#shssw", shdrip: "/strat-record.html#shdrip", shfollow: "/strat-record.html#shfollow", shtiming: "/strat-record.html#shtiming", shmbudget: "/strat-record.html#shmbudget", shqbo: "/strat-record.html#shqbo", shenso: "/strat-record.html#shenso", shseason: "/strat-record.html#shseason"},
+  rows: ["Model", "Range", "View", "Level", "Hemisphere"],
+  sticky: ["Model", "Hemisphere"],
+  fold: {label: "Model", items: ["aifsc", "aifs1", "hres"], name: "Single runs"},
+  groups: STRAT_NAV.groups("hub"), oneList: true,
+  products: {
+  vortex35: {label: "Polar vortex, days 1–35 (GEFS, GEPS) and 1–46 (AIFS-SUBS)", a: {label: "Model", items: [["gefs","GEFS, daily"],["geps","GEPS, Mon/Thu"],["aifssubs","AIFS-SUBS, self-run"]]},
+          b: {label: "Hemisphere", items: [["nh","Northern"],["sh","Southern"]]},
+          c: function (a, b) { return a === "aifssubs" && b !== "sh" ? {label: "View", items: [["now","This run"],["runs","Run to run"]]} : null; },
+          img: function (a, b, c) { if (c === "runs") return "assets/sst/runs/vortex_aifssubs.webp"; var h = b === "sh" ? "sh" : "nh"; return a === "geps" ? "assets/geps/strat_" + h + "_series.webp" : "assets/" + (a === "aifssubs" ? "aifssubs/aifssubs" : "gefs/gefs") + "_strat_" + h + "_series.webp"; },
+          bust: "hourly", about: "about-vortex35",
+          cap: function (a, b, c) { return c === "runs" ? "AIFS-SUBS: the last runs, ensemble means." : a === "geps" ? "GEPS, 21 members; previous run's mean dashed." : a === "aifssubs" ? "AIFS-SUBS (ECMWF beta, run here from the IFS analysis); drift not removed, not yet verified." : "GEFS, 31 members, drift-corrected; previous run's mean dashed."; }},
+  vloop35: {label: "Polar vortex loop, days 1–35 (GEFS and GEPS)", a: {label: "Model", items: [["gefs","GEFS"],["geps","GEPS"]]},
+          frame: function (a) { var m = a === "geps" ? "geps" : "gefs"; return "sst_anim.html?base=assets/" + m + "/anim&manifest=" + m + "_strat_manifest.json&embed=1"; },
+          ratio: function (a) { return a === "geps" ? "1189/555" : "1189/615"; }, about: "about-vloop35",
+          cap: function (a) { return (a === "geps" ? "GEPS" : "GEFS") + ", days 1–35, drift removed; anomalies against ERA5 1991–2020."; }},
+  season: {label: "The vortex and sudden-warming chance, season ahead", a: {label: "View", items: [["chance","Chance by month"],["daily","Day by day"],["centres","Each centre"],["when","When"]]},
+          img: function (a) { return "assets/sst/season_" + (a || "chance") + ".webp"; }, bust: "hourly", about: "about-season", fit: false,
+          cap: function (a) { return {daily: "Grey: every member. Below: each centre less its own normal.", centres: "Each line a member.", when: "Bars: all centres, equal weight."}[a] || "A bar beyond its black tick: more warmings than that model usually has."; }},
+  vortex: {label: "Northern polar vortex", a: {label: "View", items: [["now","This run"],["temp","Temperature"],["members","Members"],["runs","Run to run"]]},
+          b: function (a) { return a === "members" ? {label: "Model", items: [["aifs","AIFS-ENS"],["ifs","IFS-ENS"],["gefs","GEFS"],["geps","GEPS"]]} : null; },
+          img: function (a, b) { var f = a === "members" ? "vortex_members_" + (b || "aifs") : a === "runs" ? "nh_vortex_runs" : a === "temp" ? "nh_vortex_temp" : "nh_vortex"; return "assets/sst/" + f + ".webp?v=__CACHE__"; }, about: "about-vortex", fit: false,
+          cap: function (a, b) { if (a === "members") return {aifs: "AIFS-ENS", ifs: "IFS-ENS", gefs: "GEFS", geps: "GEPS"}[b || "aifs"] + ": every member; red, easterly at 10 hPa by day 15."; return a === "runs" ? "The last runs of each ensemble." : a === "temp" ? "Every model's newest run against the MERRA-2 percentile bands." : "Every model's newest run, labelled with its start, against the MERRA-2 percentile bands."; }},
+  upperstrat: {label: "Upper stratosphere",
+          a: {label: "View", items: [["map","Temperature"],["sink","Sinking air"],["ageo","Ageostrophic wind"],["isen","Isentropes"],["pole","Circulation over the pole"],["sec","By height"],["all","Every model"]]},
+          b: function (a) { return a === "all" ? null : {label: "Model", items: [["gefs","GEFS"],["gfs","GFS"]].concat(a === "map" ? [["gdps","GDPS"]] : [])}; },
+          c: {label: "Hemisphere", items: [["nh","Northern"],["sh","Southern"]]},
+          frame: function (a, b, c) { if (a === "sec" || a === "all") return null;
+                                      var r = "upperstrat_" + (a === "map" ? "" : a + "_") + b + "_" + c; return "sst_anim.html?embed=1&manifest=upperstrat_maps_manifest.json&regions=" + r + "&region=" + r + "&start=0"; },
+          ratio: function (a) { return a === "isen" ? "1240/660" : a === "pole" ? "1240/1020" : "1040/590"; },
+          img: function (a, b, c) { return "assets/sst/upperstrat_" + (a === "all" ? "ts_all" : "sec_" + b) + "_" + c + ".webp"; },
+          bust: "hourly", about: "about-upperstrat", fit: false,
+          cap: function (a, b) { return a === "all" ? "" : {gefs: "GEFS, 31 members to day 35.", aifssubs: "AIFS-SUBS (ECMWF beta, run here), 101 members to day 46.", gfs: "GFS, one run to day 16.", gdps: "GDPS (Canada), one run to day 10."}[b]; }},
+  vwinds: {label: "Vortex winds", a: {label: "Level", items: [["vortex_10","10 hPa"],["vortex_100","100 hPa"]]},
+          b: {label: "Model", items: [["aifs","AIFS-ENS"],["aifsc","AIFS-ENS control"],["aifs1","AIFS single"],["ifs","IFS-ENS"],["hres","IFS control"],["gefs","GEFS"],["geps","GEPS"]]},
+          c: {label: "Hemisphere", items: [["nh","Northern"],["sh","Southern"]]},
+          frame: function (a, b, c) { var lev = a === "vortex_100" ? "100" : "10", m = b === "aifs" ? "" : "_" + b;
+                                      var r = "vortex" + m + "_" + lev + "_" + (c === "sh" ? "sh" : "nh");  // &regions=: the stage's own rows pick the loop (no second picker)
+                                      return "sst_anim.html?embed=1&manifest=vortex_winds" + m + "_manifest.json&region=" + r + "&regions=" + r; }, about: "about-vwinds",
+          cap: function (a, b, c) { return (b === "hres" || b === "aifsc" || b === "aifs1" ? {hres: "IFS control", aifsc: "AIFS-ENS control", aifs1: "AIFS single"}[b] + ", one run" : {aifs: "AIFS-ENS", ifs: "IFS-ENS", gefs: "GEFS", geps: "GEPS"}[b] + " ensemble mean") + "; red contour u = 0."; }},
+  t10: {label: "Polar temperature and the vortex, 10 hPa", a: {label: "Model", items: [["aifs","AIFS-ENS"],["aifsc","AIFS-ENS control"],["aifs1","AIFS single"],["ifs","IFS-ENS"],["hres","IFS control"],["gefs","GEFS"],["geps","GEPS"]]},
+          b: function (a) { return a === "hres" ? {label: "Hemisphere", items: [["nh","Northern"],["sh","Southern"]]} : null; },
+          frame: function (a, b) { var r = a === "hres" ? "t10_hres_" + (b === "sh" ? "sh" : "nh") : "t10_" + (a || "aifs");
+                                   return "sst_anim.html?embed=1&manifest=" + (a === "hres" ? "t10_hres" : r) + "_manifest.json&region=" + r + "&regions=" + r; },
+          ratio: function (a) { return a === "hres" ? "1259/700" : "1430/814"; }, about: "about-t10",
+          cap: function (a) { var one = {hres: "IFS control", aifsc: "AIFS-ENS control", aifs1: "AIFS single"}[a]; return (one ? one + ", one run" : {aifs: "AIFS-ENS", ifs: "IFS-ENS", gefs: "GEFS", geps: "GEPS"}[a || "aifs"] + " ensemble mean, shaded where the members agree") + "; height in black."; }},
+  z10m: {label: "Every member's 10 hPa height", a: {label: "Model", items: [["aifs","AIFS-ENS"],["ifs","IFS-ENS"],["gefs","GEFS"],["geps","GEPS"],["aifssubs","AIFS-SUBS"]]},
+          b: function (a) { return a === "gefs" || a === "geps" ? {label: "Range", items: [["15","Days 1–15"],["35","Days 1–35"]]} : null; },
+          c: {label: "Show", items: [["all","Every member"],["one","One member"]]},
+          dom: function (a, b, c) { return c === "one" ? "z10-member" : null; }, ownHash: function (a, b, c) { return c === "one"; },
+          pick: function (a, b, c, x, y, frame) { return window.MemberView.pick(a, b, x, y, frame); },
+          frame: function (a, b) { var m = a || "aifs", long = m === "aifssubs" || (b === "35" && (m === "gefs" || m === "geps")), r = (long ? "z10m35_" : "z10m_") + m;
+                                   return "sst_anim.html?embed=1" + (long ? "&base=assets/" + m + "/anim" : "") + "&manifest=" + r + "_manifest.json&region=" + r + "&regions=" + r; },
+          ratio: function (a) { return a === "gefs" ? "1690/1130" : a === "geps" ? "1690/898" : a === "aifssubs" ? "1690/1888" : "1690/1045"; }, about: "about-z10m",
+          cap: function (a, b, c) { if (c === "one") return "Shaded: anomaly from ERA5 1991–2020. Black: the field itself, every 48, 16 and 8 dam and 8 hPa. Click a chart to move the maps to that day.";
+                                    return {aifs: "AIFS-ENS", ifs: "IFS-ENS", gefs: "GEFS", geps: "GEPS", aifssubs: "AIFS-SUBS, days 1–46"}[a || "aifs"] + ": click a member to open it" + (b === "35" && a === "gefs" ? ", daily means" : "") + "; anomaly from ERA5 1991–2020."; }},
+  verify: {label: "How the recent runs verified", img: function () { return "assets/sst/runs/verify_strat.webp"; }, bust: "hourly", about: "about-verify", fit: false,
+          cap: function () { return "00Z runs from 3 to 15 days ago; the analysis black."; }},
+  vshape: {label: "Vortex shape: split or displaced", a: {label: "View", items: [["members","Members, days 1–15"],["ext","Members, extended range"],["all","All models"],["runs","Run to run"]]},
+          b: function (a) { if (a === "all") return null;
+                            if (a === "ext") return {label: "Model", items: [["gefs","GEFS"],["geps","GEPS"],["aifssubs","AIFS-SUBS"]]};
+                            var ms = [["aifs","AIFS-ENS"],["ifs","IFS-ENS"],["gefs","GEFS"],["geps","GEPS"]];
+                            return {label: "Model", items: a === "runs" ? ms.concat([["aifsc","AIFS-ENS control"],["aifs1","AIFS single"],["hres","IFS control"],["all","All"]]) : ms}; },
+          img: function (a, b) { if (a === "all") return "assets/sst/vshape_models.webp";
+                                 if (a === "ext") { var x = b === "geps" || b === "aifssubs" ? b : "gefs"; return "assets/" + x + "/" + x + "_vshape.webp"; }
+                                 return (a === "runs" ? "assets/sst/runs/vshape_" : "assets/sst/vshape_") + (b || "aifs") + ".webp"; },
+          bust: "hourly", about: "about-vshape", fit: false,
+          cap: function (a, b) { var m = {aifs: "AIFS-ENS", ifs: "IFS-ENS", gefs: "GEFS", geps: "GEPS", hres: "IFS control", aifsc: "AIFS-ENS control", aifs1: "AIFS single"}[b || "aifs"]; return a === "ext" ? (b === "geps" ? "GEPS, days 1–35" : b === "aifssubs" ? "AIFS-SUBS, days 1–46" : "GEFS, days 1–35, daily means") + ": every member, each day." : a === "all" ? "Every model's newest run; single runs dashed." : a === "runs" ? m + ": the last runs." : m + ": every member, each day to day 15."; }},
+  epflux: {label: "E–P flux and wave driving", a: {label: "Model", items: [["gefs","GEFS, days 0–15"],["drives","Circulation it drives"],["aifssubs","AIFS-SUBS, days 1–46"]]},
+          b: function (a) { return a === "aifssubs" ? {label: "Week", items: [["1","Days 1–7"],["2","Days 8–14"],["3","Days 15–21"],["4","Days 22–28"],["5","Days 29–35"],["6","Days 36–42"],["7","Days 43–46"]]} : null; },
+          frame: function (a) { if (a === "aifssubs") return null; var r = a === "drives" ? "balance_gefs" : "epflux_gefs"; return "sst_anim.html?embed=1&manifest=" + r + "_manifest.json&region=" + r; }, about: "about-epflux",
+          img: function (a, b) { return "assets/aifssubs/aifssubs_epflux_w" + (b || "1") + ".webp"; }, bust: "hourly",
+          cap: function (a) { return a === "aifssubs" ? "AIFS-SUBS (ECMWF beta, run here), members' mean flux, waves 1–3; drift not removed, not yet verified." : a === "drives" ? "GEFS, waves 1–3: the waves slow the wind, and this circulation keeps wind and temperature in balance." : "GEFS, control and 30 members, waves 1–3."; }},
+  waves: {label: "Planetary waves 1 and 2", a: {label: "Wave", items: [["1","Wave-1"],["2","Wave-2"],["runs","Run to run (north)"]]},
+          b: {label: "Hemisphere", items: [["nh","Northern"],["sh","Southern"]]},
+          c: {label: "Model", items: [["aifs","AIFS-ENS"],["aifsc","AIFS-ENS control"],["aifs1","AIFS single"],["ifs","IFS-ENS"],["hres","IFS control"],["gefs","GEFS"],["geps","GEPS"]]},
+          frame: function (a, b, c) { if (a === "runs") return null;
+                                      var m = c === "aifs" ? "" : "_" + c, r = "wave" + a + m + "_" + b;   // &regions=: the stage's own rows pick the loop (no second picker)
+                                      return "sst_anim.html?embed=1&manifest=wave" + a + "_maps" + m + "_manifest.json&region=" + r + "&regions=" + r; }, about: "about-waves",
+          img: function (a, b, c) { return "assets/sst/runs/waves_" + c + ".webp"; }, bust: "hourly", fit: false,
+          ratio: function () { return "1716/759"; },
+          cap: function (a) { return a === "runs" ? "The last runs; 1 = the day's normal amplitude." : "Wave " + a + " against the normal."; }},
+  mbudget: {label: "Momentum budget (GEOS FP)", a: {label: "View", items: [["vnh","Northern vortex"],["vsh","Southern vortex"],["up","Tropical upwelling"],["sec","Where the forces act"]]},
+          b: function (a) { return (a === "vnh" || a === "vsh") ? {label: "Level", items: [["10","10 hPa"],["1","1 hPa"],["50","50 hPa"]]} : null; },
+          c: function (a) { return (a === "vnh" || a === "vsh") ? {label: "Smoothing", items: [["s7","7-day mean"],["d1","Daily"]]} : null; },
+          img: function (a, b, c) { if (a === "up") return "assets/sst/mbudget_upwelling.webp"; if (a === "sec") return "assets/sst/mbudget_sections.webp";
+                                    return "assets/sst/mbudget_vortex_" + (a === "vsh" ? "sh" : "nh") + "_" + (b || "10") + "_" + (c || "s7") + ".webp"; },
+          bust: "hourly", about: "about-mbudget", fit: false,
+          cap: function (a, b) { return a === "sec" ? "GEOS FP, 30-day mean; MERRA-2 normal in contours, shaded where significant." : "GEOS FP analyses to yesterday, then the 10-day forecast."; }},
+  // split by range, so the medium-range models do not sit under weeks 3-5: fdrip keeps
+  // the GEPS/GEFS days 1-35 drips (its old deep links fdrip/geps and fdrip/gefs still land), fdrip15 the AIFS-ENS/IFS-ENS ones
+  fdrip: {label: "Polar-cap height by level, extended range (dripping paint)", a: {label: "Model", items: [["geps","GEPS"],["gefs","GEFS"],["aifssubs","AIFS-SUBS"]]},
+          img: function (a) { var m = a === "gefs" || a === "aifssubs" ? a : "geps"; return "assets/" + m + "/" + m + "_drip.webp"; },
+          bust: "hourly", about: "about-fdrip", fit: false,
+          cap: function (a) { return (a === "gefs" ? "GEFS" : a === "aifssubs" ? "AIFS-SUBS (ECMWF beta, run here)" : "GEPS") + " ensemble mean after 60 days of GEOS FP."; }},
+  dwatch: {label: "Members with anomalies from 100 hPa down to 500 hPa", a: {label: "View", items: [["reach","How far down"],["ring","Where it reaches"],["reachruns","Run to run"]]},
+          b: function (a) { var ms = [["aifs","AIFS-ENS"],["ifs","IFS-ENS"]];
+                            return {label: "Model", items: a === "ring" ? ms.concat([["gefs","GEFS"],["geps","GEPS"]]) : a === "reachruns" ? ms.concat([["all","Both"]]) : ms}; },
+          img: function (a, b) { var m = b || "aifs"; return a === "reachruns" ? "assets/sst/runs/reach_" + m + ".webp" : "assets/sst/dwatch_" + (a === "ring" ? "ring_" : "reach_") + m + ".webp"; },
+          bust: "hourly", about: "about-dwatch", fit: false,
+          cap: function (a, b) { var m = {aifs: "AIFS-ENS", ifs: "IFS-ENS", gefs: "GEFS", geps: "GEPS", all: "Both ensembles"}[b || "aifs"]; return a === "reachruns" ? m + ": the last runs." : m + ": every member; November to April."; }},
+  telecon: {label: "Arctic Oscillation and NAO", a: {label: "View", items: [["plumes","Members"],["all","All models"],["runs","Run to run"]]},
+          b: function (a) { if (a === "all") return null;
+                            var ms = [["aifs","AIFS-ENS"],["ifs","IFS-ENS"],["gefs","GEFS"],["geps","GEPS"]];
+                            return {label: "Model", items: a === "runs" ? ms.concat([["aifsc","AIFS-ENS control"],["aifs1","AIFS single"],["hres","IFS control"],["all","All"]]) : ms}; },
+          c: {label: "Indices", items: [["main","AO and NAO"],["nao","NAO flavours"]]},
+          img: function (a, b, c) { var f = c === "nao" ? "nao" : "telecon";
+                                    if (a === "all") return "assets/sst/" + f + "_models.webp";
+                                    return "assets/sst/" + (a === "runs" ? "runs/" : "") + f + "_" + (b || "aifs") + ".webp"; },
+          bust: "hourly", about: "about-telecon", fit: false,
+          cap: function (a, b) { var m = {aifs: "AIFS-ENS", ifs: "IFS-ENS", gefs: "GEFS", geps: "GEPS", hres: "IFS control", aifsc: "AIFS-ENS control", aifs1: "AIFS single"}[b || "aifs"]; return a === "all" ? "Every model's newest run; single runs dashed." : a === "runs" ? m + ": the last runs." : m + ": every member; the mean bold."; }},
+  z100: {label: "100 hPa height: anomaly and 24 h change", a: {label: "Model", items: [["aifs","AIFS-ENS"],["aifsc","AIFS-ENS control"],["aifs1","AIFS single"],["ifs","IFS-ENS"],["hres","IFS control"],["gefs","GEFS"],["geps","GEPS"]]},
+          frame: function (a) { var r = "z100_" + (a || "aifs"); return "sst_anim.html?embed=1&manifest=" + r + "_manifest.json&region=" + r + "&regions=" + r; },
+          ratio: function () { return "1430/814"; }, about: "about-z100",
+          cap: function (a) { var one = {hres: "IFS control", aifsc: "AIFS-ENS control", aifs1: "AIFS single"}[a]; return one ? one + ", one run." : {aifs: "AIFS-ENS", ifs: "IFS-ENS", gefs: "GEFS", geps: "GEPS"}[a || "aifs"] + " ensemble mean, shaded where the members agree."; }},
+  pdescent: {label: "Vertical motion over the polar cap", a: {label: "View", items: [["column","Column"],["sectors","Sectors"],["maps","Maps"],["runs","Run to run"]]},
+          b: function (a) { var ms = [["ifs","IFS-ENS"]];
+                            if (a === "column" || a === "runs" || !a) ms = ms.concat([["gefs","GEFS"]]);
+                            if (a === "maps") ms = ms.concat([["hres","IFS control"]]);
+                            if (a === "runs") ms = ms.concat([["hres","IFS control"],["all","All"]]);
+                            return {label: "Model", items: ms}; },
+          frame: function (a, b) { if (a !== "maps") return null; var r = "descent_" + (b || "ifs");
+                                   return "sst_anim.html?embed=1&manifest=" + r + "_manifest.json&region=" + r + "&regions=" + r; },
+          ratio: function () { return "1430/620"; },
+          img: function (a, b) { var m = b || "ifs"; if (a === "runs") return "assets/sst/runs/descent_" + m + ".webp";
+                                 return "assets/sst/descent_" + (a === "sectors" ? "sectors_" : "") + m + ".webp"; },
+          bust: "hourly", about: "about-pdescent", fit: false,
+          cap: function (a, b) { var m = {ifs: "IFS-ENS", gefs: "GEFS", hres: "IFS control", all: "Every model"}[b || "ifs"]; return a === "runs" ? m + ": the last runs." : a === "maps" ? m + "; red descent, blue ascent." : m + ", after 21 days of GEOS FP analyses."; }},
+  polarcap: {label: "Polar cap, sea level and 500 hPa", a: {label: "View", items: [["plumes","Members"],["maps","Maps"],["all","All models"],["runs","Run to run"]]},
+          b: function (a) { if (a === "all") return null;
+                            var ms = [["aifs","AIFS-ENS"],["ifs","IFS-ENS"],["gefs","GEFS"],["geps","GEPS"]];
+                            return {label: "Model", items: a === "runs" ? ms.concat([["aifsc","AIFS-ENS control"],["aifs1","AIFS single"],["hres","IFS control"],["all","All"]]) : ms}; },
+          frame: function (a, b) { if (a !== "maps") return null; var r = "polarcap_" + (b || "aifs");
+                                   return "sst_anim.html?embed=1&manifest=" + r + "_manifest.json&region=" + r + "&regions=" + r; },
+          ratio: function () { return "1430/814"; },
+          img: function (a, b) { if (a === "all") return "assets/sst/polarcap_models.webp";
+                                 return (a === "runs" ? "assets/sst/runs/polarcap_" : "assets/sst/polarcap_") + (b || "aifs") + ".webp"; },
+          bust: "hourly", about: "about-polarcap", fit: false,
+          cap: function (a, b) { var m = {aifs: "AIFS-ENS", ifs: "IFS-ENS", gefs: "GEFS", geps: "GEPS", hres: "IFS control", aifsc: "AIFS-ENS control", aifs1: "AIFS single"}[b || "aifs"]; return a === "all" ? "Every model's newest run; single runs dashed." : a === "runs" ? m + ": the last runs." : a === "maps" ? m + " ensemble mean, shaded where the members agree." : m + ": every member; the mean bold."; }},
+  fdrip15: {label: "Polar-cap height by level, days 1–15 (dripping paint)", a: {label: "Model", items: [["aifs","AIFS-ENS"],["aifsc","AIFS-ENS control"],["aifs1","AIFS single"],["ifs","IFS-ENS"],["hres","IFS control"],["gefs","GEFS"],["geps","GEPS"]]},
+          b: {label: "View", items: [["now","This run"],["change","Change since a day earlier"],["runs","Run to run"]]},
+          img: function (a, b) { return b === "runs" ? "assets/sst/runs/drip_" + a + ".webp" : "assets/sst/" + a + (b === "change" ? "_drip_change.webp" : "_drip.webp"); },
+          bust: "hourly", about: "about-fdrip", fit: false,
+          cap: function (a, b) { if (b === "change") return "Newest run minus the run a day earlier; red, the cap now higher."; if (b === "runs") return "The last runs."; return {aifs: "AIFS-ENS ensemble mean", aifsc: "AIFS-ENS control", aifs1: "AIFS single", ifs: "IFS-ENS ensemble mean", hres: "IFS control", gefs: "GEFS ensemble mean", geps: "GEPS ensemble mean"}[a] + " after 60 days of GEOS FP."; }},
+  // split by range (as the drips): heatflux = days 1-15 (AIFS-ENS, IFS-ENS, GEFS, GEPS), heatflux35 = GEPS/GEFS to day 35
+  fluxrec: {label: "Heat flux against the record", a: {label: "Hemisphere", items: [["nh","Northern"],["sh","Southern"]]},
+          b: {label: "Measure", items: [["tot","All waves"],["k1","Wave 1"],["k2","Wave 2"],["ten","10-day mean"]]},
+          dom: function () { return "dom-fluxrec"; }, about: "about-fluxrec",
+          cap: function () { return ""; }},
+  compass: {label: "Wave phase and heat flux", a: {label: "Wave", items: [["1","Wave-1"],["2","Wave-2"]]},
+          b: {label: "Model", items: [["aifs","AIFS-ENS"],["ifs","IFS-ENS"],["gefs","GEFS"],["geps","GEPS"]]},
+          dom: function () { return "dom-compass"; }, about: "about-compass",
+          cap: function (a, b) { return {aifs: "AIFS-ENS", ifs: "IFS-ENS", gefs: "GEFS", geps: "GEPS"}[b || "aifs"] + ": the 500 hPa wave against its normal, and the 100 hPa heat flux ERA5 links to it."; }},
+  heatflux: {label: "100 hPa eddy heat flux, days 1–15", a: {label: "Hemisphere", items: [["nh","Northern"],["sh","Southern"]]},
+          b: {label: "Model", items: [["aifs","AIFS-ENS"],["ifs","IFS-ENS"],["gefs","GEFS"],["geps","GEPS"]]},
+          c: {label: "View", items: [["now","This run"],["map","Maps every 12 h (north)"],["runs","Run to run (north)"]]},
+          frame: function (a, b, c) { var r = "heatflux_map_" + b; return c === "map" ? "sst_anim.html?embed=1&manifest=" + r + "_manifest.json&region=" + r + "&regions=" + r + "&start=0" : null; },
+          ratio: function () { return "880/935"; },
+          img: function (a, b, c) { var h = a === "sh" ? "sh" : "nh";
+                                    return c === "runs" ? "assets/sst/runs/heatflux_" + b + ".webp" : "assets/sst/" + (b === "aifs" ? "" : b + "_") + "heatflux100_" + h + ".webp"; }, bust: "hourly", about: "about-heatflux", fit: false,
+          cap: function (a, b, c) { var m = {aifs: "AIFS-ENS", ifs: "IFS-ENS", gefs: "GEFS", geps: "GEPS"}[b]; return c === "runs" ? "The last runs, ensemble mean." : c === "map" ? m + "'s newest run; red poleward, grey where the members split." : m + (b === "geps" ? ", uncorrected" : ", members less the model's mean error") + "; against ERA5 1991–2020."; }},
+  heatflux35: {label: "100 hPa eddy heat flux, extended range", a: {label: "Hemisphere", items: [["nh","Northern"],["sh","Southern"]]},
+          b: {label: "Model", items: [["geps","GEPS"],["gefs","GEFS"],["aifssubs","AIFS-SUBS"]]},
+          img: function (a, b) { var h = a === "sh" ? "sh" : "nh", m = b === "gefs" || b === "aifssubs" ? b : "geps";
+                                 return "assets/" + m + "/" + m + "_heatflux100_" + h + ".webp"; }, bust: "hourly", about: "about-heatflux", fit: false,
+          cap: function (a, b) { return (b === "gefs" ? "GEFS, 31 members, less the model's mean error" : b === "aifssubs" ? "AIFS-SUBS (ECMWF beta, run here), uncorrected, not yet verified" : "GEPS, 21 members, uncorrected") + "; against ERA5 1991–2020."; }}
+}
+};
+</script>
+<script>
+/* The products drawn in the page, each loading its data on the first visit. */
+(function () {
+  "use strict";
+  function $(id) { return document.getElementById(id); }
+  var frData = null;
+  function drawFluxRec(sel) {   // each run's members' peaks as dots over ERA5's own peaks for that time of year
+    var runs = [["aifs", "AIFS-ENS", "#b4541f"], ["ifs", "IFS-ENS", "#1f4b6e"], ["gefs", "GEFS", "#3b88c4"], ["geps", "GEPS", "#2f7d4f"], ["aifssubs", "AIFS-SUBS", "#e07b00"]];
+    var MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+    var day = function (iso) { return +iso.slice(8, 10) + " " + MON[+iso.slice(5, 7) - 1]; };
+    var go = function () {
+      var hemi = sel.a === "sh" ? "sh" : "nh", m = sel.b || "tot", rows = [], an = null;
+      runs.forEach(function (r) {
+        var d = frData[r[0]], h = d && d.hemispheres && d.hemispheres[hemi], rec = h && h.records, x = rec && rec.measures[m];
+        if (!x || !x.peaks) return;
+        an = an || rec.analysis; rows.push({name: r[1], colour: r[2], x: x, run: day(d.init) + " " + (d.init.slice(11, 13) || "00") + "Z"});
+      });
+      $("frNote").textContent = rows.length ? "Dots: each member's highest value in days 1–15. ERA5 1990–2026: the highest values of 15-day spells at this time of year." : "Appears with each model's next run.";
+      $("frKey").innerHTML = rows.length ? '<span class="fr-k fr-band"></span>ERA5, middle 80% <span class="fr-k fr-mid"></span>ERA5 middle <span class="fr-k fr-p99"></span>99th percentile <span class="fr-k fr-rec"></span>record <span class="fr-k fr-med"></span>middle member' : "";
+      $("frChips").innerHTML = an ? '<div class="chip"><div class="l">Analysis · ' + day(an.date) + '</div><div class="v">' + an.tot.toFixed(1) + ' K m/s</div><div class="s">higher than ' + Math.round(an.tot_pct) + '% of days at this time of year</div></div>' +
+        '<div class="chip"><div class="l">10 days to ' + day(an.date) + '</div><div class="v">' + an.ten.toFixed(1) + ' K m/s</div><div class="s">higher than ' + Math.round(an.ten_pct) + "% of 10-day means</div></div>" : "";
+      var W = Math.max(300, $("frChart").clientWidth), phone = W < 620, L = phone ? 12 : 150, R = phone ? 12 : 210, H = phone ? 118 : 86, top = 8;
+      var hi = 1.04 * Math.max.apply(null, rows.map(function (r) { return Math.max(r.x.era5.record, r.x.peaks[r.x.peaks.length - 1]); }).concat([1]));
+      var X = function (v) { return L + Math.max(0, v) / hi * (W - L - R); }, line = function (x, y0, y1, c) { return '<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + y0 + '" y2="' + y1 + '" class="' + c + '"/>'; };
+      var step = [2, 5, 10, 20].filter(function (q) { return hi / q <= (phone ? 5 : 9); })[0] || 20, end = top + rows.length * H, out = "";
+      for (var v = 0; v <= hi; v += step) out += line(X(v), top, end, "fr-grid") + '<text x="' + X(v).toFixed(1) + '" y="' + (end + 20) + '" text-anchor="middle">' + v + "</text>";
+      rows.forEach(function (r, i) {
+        var e = r.x.era5, y = top + i * H + (phone ? 66 : H / 2), n = r.x.peaks.length, px = [];
+        var over = Math.round(100 * r.x.share_record), t99 = Math.round(100 * r.x.share_p99);
+        var words = ["middle member beats " + Math.round(r.x.median_pct) + "% of ERA5", over ? over + "% of members above the record" : t99 ? t99 + "% of members in the top 1%" : "no member in the top 1%"];
+        out += '<rect class="fr-band" x="' + X(e.p10).toFixed(1) + '" y="' + (y - 17) + '" width="' + (X(e.p90) - X(e.p10)).toFixed(1) + '" height="34"/>' + line(X(e.p50), y - 17, y + 17, "fr-mid") + line(X(e.p99), y - 17, y + 17, "fr-p99") + line(X(e.record), y - 17, y + 17, "fr-rec");
+        r.x.peaks.forEach(function (p) {   // a dot on another moves up, then down, in turn
+          var x = X(p), lane = 0; while (px[lane] !== undefined && x - px[lane] < 6 && lane < 4) lane++;
+          px[lane] = x; out += '<circle cx="' + x.toFixed(1) + '" cy="' + (y + [0, -6, 6, -12, 12][lane]) + '" r="3.2" fill="' + r.colour + '" fill-opacity="0.75"/>';
+        });
+        out += line(X(r.x.median), y - 21, y + 21, "fr-med");
+        if (phone) out += '<text x="12" y="' + (y - 44) + '"><tspan class="fr-name">' + r.name + "</tspan> " + r.run + '</text><text x="12" y="' + (y - 25) + '">' + (over || t99 ? words[1] : words[0]) + "</text>";
+        else out += '<text x="0" y="' + (y - 3) + '" class="fr-name">' + r.name + '</text><text x="0" y="' + (y + 16) + '">' + r.run + ", " + n + '</text><text x="' + (W - R + 14) + '" y="' + (y - 3) + '">' + words[0].replace("middle member beats", "middle beats") + '</text><text x="' + (W - R + 14) + '" y="' + (y + 16) + '">' + words[1].replace(" of members", "") + "</text>";
+      });
+      $("frChart").innerHTML = rows.length ? '<svg width="' + W + '" height="' + (end + 46) + '" role="img" aria-label="Each ensemble\'s members\' highest heat flux in days 1 to 15 against the ERA5 record">' + out + '<text x="' + ((L + W - R) / 2) + '" y="' + (end + 41) + '" text-anchor="middle">poleward heat flux at 100 hPa, K m/s</text></svg>' : "";
+    };
+    if (!drawFluxRec.bound) { drawFluxRec.bound = true; addEventListener("resize", function () { if (frData && drawFluxRec.go && !$("dom-fluxrec").hidden) drawFluxRec.go(); }); }
+    drawFluxRec.go = go;
+    if (frData) return go();
+    var at = {aifs: "sst/data/heatflux100.json", ifs: "sst/data/ifs_heatflux100.json", gefs: "sst/data/gefs_heatflux100.json", geps: "sst/data/geps_heatflux100.json", aifssubs: "aifssubs/data/aifssubs_heatflux100.json"}, keys = Object.keys(at);
+    Promise.all(keys.map(function (k) { return fetch("/assets/" + at[k] + "?v=" + new Date().toISOString().slice(0, 13)).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }))
+      .then(function (docs) { frData = {}; keys.forEach(function (k, i) { frData[k] = docs[i]; }); drawFluxRec.go(); });
+  }
+  var wcSel = null, wcLoading = false;
+  function startCompass(sel) {               // the wave compass: its script on the first visit, then each render redraws
+    wcSel = sel;
+    if (window.WaveCompass) return window.WaveCompass.draw(sel);
+    if (wcLoading) return; wcLoading = true;
+    var sc = document.createElement("script"); sc.src = "/assets/wave-compass.js?v=__CACHE__";
+    sc.onload = function () { window.WaveCompass.draw(wcSel); };
+    sc.onerror = function () { $("wcNote").textContent = "This product could not be loaded just now; try reloading in a minute."; };
+    document.head.appendChild(sc);
+  }
+  window.STAGE.onRender = function (sel) {
+    if (sel.p === "fluxrec") drawFluxRec(sel);
+    if (sel.p === "compass") startCompass(sel);
+    if (sel.p === "z10m") window.MemberView.show(sel.a, sel.b, sel.c === "one");
+  };
+})();
+</script>
+<style>
+/* one member of the 10 hPa sheets (assets/member_view.js) */
+#z10-member .mv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.7rem; margin: 0 0 0.8rem; font-size: 1rem; }
+#z10-member .mv-bar select, #z10-member .mv-bar button { font: inherit; padding: 0.3rem 0.7rem; border: 1px solid var(--edge); border-radius: 6px; background: var(--panel); color: var(--ink); cursor: pointer; }
+#z10-member .mv-day { flex: 1 1 180px; min-width: 120px; accent-color: var(--accent); }
+#z10-member .mv-when { min-width: 11.5em; font-weight: 600; }
+#z10-member .mv-maps { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem 1.2rem; margin-bottom: 1.1rem; }
+#z10-member .mv-maps figure { flex: 1 1 215px; max-width: 340px; }
+#z10-member .mv-open { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+#z10-member .mv-open::after { content: "\2922"; position: absolute; right: 2px; bottom: 2px; font-size: 1.2rem; line-height: 1; color: var(--muted); }
+#z10-member .mv-big .mv-open { cursor: zoom-out; }
+#z10-member .mv-big .mv-open::after { content: "\2921"; }
+/* the enlarged map fills the window under the header, with the member and day controls above it */
+#z10-member .mv-maps figure.mv-big { order: -1; flex: 0 0 100%; max-width: none; }
+#z10-member .mv-big .mv-open { max-width: max(320px, calc(100vh - 16rem)); margin: 0 auto; }
+#z10-member .mv-one figure:not(.mv-big) { max-width: 215px; }
+#z10-member figure { margin: 0; min-width: 0; text-align: center; }
+#z10-member figure[hidden] { display: none; }
+#z10-member .mv-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(300px, 30%)), 1fr)); gap: 0.6rem 1.1rem; }
+#z10-member canvas { display: block; margin-top: 0.4rem; width: 100%; height: auto; }
+#z10-member .mv-key { display: flex; align-items: center; justify-content: center; gap: 0.6rem; margin-top: 0.7rem; font-size: 0.95rem; color: var(--ink2); }
+#z10-member .mv-key[hidden] { display: none; }
+#z10-member .mv-dkey { margin: 0 0 1.1rem; }
+#z10-member .mv-dkey i { flex: 0 1 240px; }
+#z10-member svg .mv-on { font-weight: 600; paint-order: stroke; stroke: #fff; stroke-width: 4px; }
+#z10-member .mv-key i { width: 46%; height: 12px; border: 1px solid var(--edge); }
+#z10-member svg { display: block; width: 100%; height: auto; cursor: pointer; margin-bottom: 0.6rem; }
+#z10-member svg text { font: 15px var(--sans, inherit); fill: #3d3a35; }
+#z10-member svg .mv-t { font-weight: 600; font-size: 16px; fill: #1f1f1f; }
+#z10-member .mv-now-text { margin: 0 0 0.6rem; font-size: 1.05rem; }
+#z10-member .mv-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.5rem; margin: 0; font-size: 0.95rem; color: var(--ink2); }
+#z10-member .mv-legend i { width: 26px; display: inline-block; }
+#z10-member .mv-legend [hidden] { display: none; }
+#z10-member .mv-none { padding: 1.6rem 1rem; text-align: center; color: var(--muted); }
+@media (max-width: 700px) {
+  /* the member and the day stay in reach at the foot of the screen while the maps and charts scroll; the plot picker scrolls away */
+  .ss-layout:has(.stage #z10-member) > .ss-rail { position: static; }
+  .ss-main:has(.stage #z10-member) .opts .seg-label { flex: 0 0 3.2rem !important; }
+  #z10-member:not([hidden]) { display: flex; flex-direction: column; }
+  #z10-member .mv-bar { order: 1; position: sticky; bottom: 0; z-index: 20; gap: 0.35rem 0.4rem; margin: 0.6rem -0.45rem 0; padding: 0.45rem 0.6rem 0.5rem;
+    background: var(--panel); border-top: 1px solid var(--edge); box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.1); }
+  #z10-member .mv-bar button { min-height: 44px; min-width: 44px; }
+  #z10-member .mv-bar select { flex: 1 1 0; min-width: 0; min-height: 44px; }
+  #z10-member .mv-prev { order: 1; } #z10-member .mv-m { order: 2; } #z10-member .mv-next { order: 3; } #z10-member .mv-bar .mv-play { order: 4; min-width: 4.8rem; }
+  #z10-member .mv-day { flex: 0 0 100%; min-width: 0; height: 36px; touch-action: none; }
+  #z10-member .mv-when { order: -1; flex: 0 0 100%; min-width: 0; text-align: center; line-height: 1.2; }
+  #z10-member .mv-now-text { font-size: 1rem; line-height: 1.4; min-height: 4.2em; }   /* three lines: the maps stay put as the numbers change */
+  #z10-member .mv-maps { display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 0.8rem 0.7rem; scroll-margin-top: 72px; }
+  #z10-member .mv-maps figure, #z10-member .mv-one figure:not(.mv-big) { max-width: none; }
+  #z10-member .mv-maps figure:not(.mv-big) { font-size: 0.875rem; line-height: 1.25; }
+  #z10-member .mv-maps figure.mv-big, #z10-member .mv-maps:not(.mv-one) figure:first-child { grid-column: 1 / -1; font-size: 1rem; }
+  #z10-member .mv-big .mv-open { max-width: none; }
+  #z10-member .mv-maps figure.mv-big .mv-open::after, #z10-member .mv-maps:not(.mv-one) figure:first-child .mv-open::after { content: none; }
+  #z10-member .mv-maps .mv-key { margin-top: 0.4rem; gap: 0.35rem; font-size: 0.875rem; white-space: nowrap; }
+}
+/* the wave compass */
+.wc-say { font-size: 1.15rem; line-height: 1.5; margin: 0.2rem 0 0.8rem; max-width: 62rem; min-height: 3em; }
+.wc-fig { margin: 0 auto; max-width: max(320px, min(720px, calc(100vh - 19rem))); }
+.wc-fig svg { display: block; width: 100%; height: auto; }
+.wc-fig figcaption { font-size: var(--t-small); color: var(--ink2); line-height: 1.5; margin-top: 0.35rem; }
+.wc-key .wc-k { display: inline-block; width: 1.5em; height: 0; vertical-align: middle; margin: 0 0.3em 0 0.7em; }
+.wc-key .wc-k:first-child { margin-left: 0; }
+.wc-k-normal { border-top: 2px dashed #8a857c; } .wc-k-total { border-top: 3px solid var(--ink); }
+.wc-key .wc-k-warm, .wc-key .wc-k-cool { width: 0.8em; height: 0.8em; opacity: 0.75; } .wc-key .wc-k-cool { margin-left: 0; }
+.wc-k-warm { background: var(--warm); } .wc-k-cool { background: var(--cool); }
+.wc-key .wc-k-member { width: 0; height: 0.9em; border-left: 1.5px solid var(--ink2); opacity: 0.6; }
+.wc-disc { fill: var(--panel); } .wc-rim { fill: none; stroke: var(--edge); }
+.wc-coast { fill: none; stroke: #8a857c; stroke-width: 1.1; } .wc-grat { fill: none; stroke: var(--rule); stroke-dasharray: 3 3; }
+.wc-warm { fill: var(--warm); } .wc-cool { fill: var(--cool); }
+.wc-normal { fill: none; stroke: #8a857c; stroke-width: 2.2; stroke-dasharray: 7 5; } .wc-total { fill: none; stroke: var(--ink); stroke-width: 2.8; }
+.wc-mark-normal { fill: var(--panel); stroke: #8a857c; stroke-width: 2.2; } .wc-mark-total { fill: var(--ink); stroke: var(--panel); stroke-width: 1.5; }
+.wc-member { stroke: var(--ink2); stroke-width: 1.4; stroke-opacity: 0.45; }
+.wc-tick { font: 16px var(--f-sans); fill: var(--ink2); }   /* viewBox units: about 12 px on a phone */
+.wc-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem 0.6rem; margin: 0.6rem 0 0.3rem; font-size: var(--t-small); color: var(--ink2); }
+.wc-controls input[type=range] { width: 16rem; max-width: 100%; }
+.wc-controls #wcDate { min-width: 6.5em; font-variant-numeric: tabular-nums; }
+.wc-run { font-size: var(--t-small); color: var(--muted); margin: 0.2rem 0 0; }   /* the run and how to use it, kept by the controls (a .note moves to the card's foot) */
+@media (min-width: 1400px) { .wc-fig figcaption, .wc-controls { font-size: 1rem; } }
+#frChart svg { display: block; } #frChart text { font: 15px var(--f-sans); fill: var(--ink2); } #frChart .fr-name { font-weight: 600; fill: var(--ink); }
+#frChart line { stroke-width: 2; } #frChart .fr-grid { stroke: var(--rule); stroke-width: 1; } #frChart rect.fr-band { fill: #dcd8d0; }
+#frChart .fr-mid { stroke: #8a857c; } #frChart .fr-p99 { stroke: #8a857c; stroke-dasharray: 4 3; } #frChart .fr-rec { stroke: var(--warm); stroke-width: 3; } #frChart .fr-med { stroke: var(--ink); stroke-width: 3; }
+.fr-key { font-size: var(--t-small); color: var(--ink2); margin: 0.4rem 0 0; } .fr-key .fr-k { display: inline-block; height: 0.95em; vertical-align: -0.12em; margin: 0 0.35em 0 0.9em; border-left: 2px solid #8a857c; }
+.fr-key .fr-k:first-child { margin-left: 0; } .fr-key .fr-band { width: 1.4em; border: 0; background: #dcd8d0; } .fr-key .fr-p99 { border-left-style: dashed; } .fr-key .fr-rec { border-color: var(--warm); border-left-width: 3px; } .fr-key .fr-med { border-color: var(--ink); border-left-width: 3px; }
+</style>

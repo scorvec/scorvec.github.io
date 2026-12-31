@@ -1,0 +1,260 @@
+name: AIFS-SUBS days 1-46
+
+# ECMWF's sub-seasonal machine-learning ensemble (AIFS-SUBS v0.1, beta), run off this repository from the IFS analysis:
+# ECMWF publishes the model's weights, not its forecasts. Each run arrives in release `aifs-subs-run` already reduced
+# to the GEFS page's run format; this workflow only draws the page's figures from it (scripts/gefs/aifs_subs.py).
+on:
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "run to draw, YYYYMMDD (its files must be in release aifs-subs-run)"
+        required: true
+      card:
+        description: "also redraw the homepage card picture of the every-member maps"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: aifs-subs
+  cancel-in-progress: false
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+  # Frames store (Bunny Storage, S3 API; scripts/lib/frames_store.py): the member sheets go there and to the frames
+  # branch, as every loop of the site (frames_env.sh)
+  FRAMES_S3_BUCKET: ${{ secrets.FRAMES_S3_BUCKET }}
+  FRAMES_S3_ENDPOINT: ${{ secrets.FRAMES_S3_ENDPOINT }}
+  FRAMES_S3_REGION: ${{ secrets.FRAMES_S3_REGION }}
+  FRAMES_S3_ACCESS_KEY_ID: ${{ secrets.FRAMES_S3_ACCESS_KEY_ID }}
+  FRAMES_S3_SECRET_ACCESS_KEY: ${{ secrets.FRAMES_S3_SECRET_ACCESS_KEY }}
+  FRAMES_BRANCH: ${{ vars.FRAMES_BRANCH }}
+
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/gefs
+            scripts/aifssubs
+            scripts/lib
+            scripts/strat
+            scripts/ecmwf
+            scripts/era5
+            scripts/regimes
+            scripts/geps
+            scripts/mjo/src
+            scripts/mjo/data/reference
+            scripts/verify
+            assets/aifssubs
+            assets/mjo
+            assets/site/cards
+            assets/gefs/data
+            assets/regimes/data
+            assets/sst/anim
+            assets/sst/data
+            assets/sst/runs
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: |
+          pip install --quiet numpy scipy eccodes matplotlib cartopy pandas xarray netCDF4 pyshtools requests ecmwf-opendata
+          pip install --quiet "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"   # shared diagnostics, pinned to the tag
+      - name: The run, its normals and the previous run's anomalies (release aifs-subs-run)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          D: ${{ inputs.date }}
+        run: |
+          mkdir -p /tmp/subs
+          gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs2_$D.npz" -p "aifssubs_clim_$D.npz"
+          gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_strat_*.npz" || echo "::warning::no stratosphere reductions for $D: the heat flux and drip keep their previous figures"
+          gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_z500_$D.npz" || echo "::warning::no member 500 hPa heights for $D: the regime labels keep the previous run"
+          gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_z10_$D.npz" || echo "::warning::no member 10 hPa heights for $D: the member sheets keep the previous run"
+          gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_low_$D.npz" || echo "::warning::no member 100 hPa heights for $D: the one-member view goes without"
+          gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_sacz_$D.npz" || echo "::warning::no SACZ ingredients for $D: the outlook keeps the previous run"
+          gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_run_*.npz" || echo "no earlier run held: no change maps"
+          gh release download aifs-subs-ref-v1 --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_drift_*.npz" || echo "::warning::no drift tables: the temperature and rain maps keep the model's drift"
+          ls -la /tmp/subs
+          [ -s "/tmp/subs/aifssubs2_$D.npz" ] && [ -s "/tmp/subs/aifssubs_clim_$D.npz" ] || { echo "::error::run $D is not in the release"; exit 1; }
+      - name: Weekly maps, change maps and the daily loop
+        env:
+          D: ${{ inputs.date }}
+        run: |
+          set -o pipefail
+          python scripts/gefs/aifs_subs.py --date "$D" --work /tmp/subs --site . | tee /tmp/subs/draw.log
+      - name: Stratosphere page, 100 hPa heat flux and dripping paint (from the members' reductions)
+        env:
+          D: ${{ inputs.date }}
+        run: |
+          S="/tmp/subs/aifssubs_strat_$D.npz"
+          [ -s "$S" ] || exit 0
+          python scripts/aifssubs/momentum.py "$D" --npz "$S" --out assets/aifssubs/data/aifssubs_aam.json || echo "::warning::AIFS-SUBS angular momentum failed: the previous run stays"
+          python scripts/strat/heatflux100_ext.py --model aifssubs --date "$D" --npz "$S" --out-dir assets/aifssubs || echo "::warning::AIFS-SUBS heat flux failed: the previous figure stays"
+          python scripts/strat/reflection_ext.py live --model aifssubs --date "$D" --npz "$S" --out-dir assets/aifssubs || echo "::warning::AIFS-SUBS reflection index failed: the previous figure stays"
+          python scripts/strat/forecast_drip.py --model aifssubs --date "$D" --cache "$S" --out-dir assets/aifssubs || echo "::warning::AIFS-SUBS dripping paint failed: the previous figure stays"
+          # the run in the every-model vortex figure (strat-combine.yml draws it from the record after this workflow)
+          python scripts/strat/nh_vortex.py --models aifssubs --cycle "${D}00" --subs /tmp/subs --record-only || echo "::warning::AIFS-SUBS vortex not recorded: the every-model figure keeps the previous run"
+          python scripts/strat/run_record.py render vortex --model aifssubs || echo "::warning::AIFS-SUBS vortex run to run failed: the previous figure stays"
+          Z10="/tmp/subs/aifssubs_z10_$D.npz"
+          if [ -s "$Z10" ]; then
+            LOW="/tmp/subs/aifssubs_low_$D.npz"
+            Z500="/tmp/subs/aifssubs_z500_$D.npz"
+            python scripts/strat/member_sheets.py --model aifssubs --date "$D" --npz "$Z10" $([ -s "$LOW" ] && echo --low "$LOW") $([ -s "$Z500" ] && echo --z500 "$Z500") $([ -s /tmp/subs/aifssubs_drift_t2m.npz ] && echo --drift /tmp/subs/aifssubs_drift_t2m.npz) --out-dir assets/aifssubs/anim ${{ inputs.card && '--card assets/site/cards/stratosphere_members.webp' || '' }} || echo "::warning::AIFS-SUBS member sheets failed: the previous sheets stay"
+          fi
+          python scripts/strat/qbo_duct.py --model aifssubs --date "$D" --npz "$S" --out-dir assets/aifssubs || echo "::warning::AIFS-SUBS E-P flux failed: the previous figures stay"
+          python scripts/strat/bdc_forecast.py --date "$D" --npz "$S" --out-dir assets/sst/anim || echo "::warning::AIFS-SUBS Brewer-Dobson circulation failed: the previous loop stays"
+      - name: US degree days by CPC's method (for start dates the winter hindcast covers)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          D: ${{ inputs.date }}
+        run: |
+          gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_t2m_$D.npz" || { echo "::warning::no member temperatures for $D: the degree days are left off the page"; exit 0; }
+          for back in 1 2 3 4; do  # the runs before it, for the change and the tail risk's history
+            gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_t2m_$(date -u -d "$D - $back day" +%Y%m%d).npz" 2>/dev/null || true
+          done
+          gh release download aifs-subs-ref-v1 --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p aifssubs_degdays_fit.npz -p aifssubs_tail_series.npz \
+            && python scripts/gefs/aifs_degdays.py --date "$D" --work /tmp/subs --site . || { echo "::warning::AIFS-SUBS degree days failed: left off the page"; exit 0; }
+          python scripts/gefs/aifs_ddtail.py --date "$D" --work /tmp/subs --site . || echo "::warning::AIFS-SUBS tail risk failed: left off the page"
+          python scripts/gefs/aifs_ddcause.py --date "$D" --work /tmp/subs --site . || echo "::warning::AIFS-SUBS cold members failed: left off the page"
+      - name: South Atlantic Convergence Zone outlook (November to March)
+        env:
+          D: ${{ inputs.date }}
+        run: |
+          Z="/tmp/subs/aifssubs_sacz_$D.npz"
+          [ -s "$Z" ] || exit 0
+          python scripts/mjo/src/sacz_fc.py "$Z" --out assets/aifssubs/aifssubs_sacz.webp || echo "::warning::AIFS-SUBS SACZ outlook failed: the previous figure stays"
+      - name: North Pacific jet from week 3 (for start dates the winter hindcast covers)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          D: ${{ inputs.date }}
+        run: |
+          gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_jet_$D.npz" || { echo "::warning::no member jet winds for $D: the figures keep the previous run"; exit 0; }
+          python scripts/mjo/src/pacjet_subs.py live --date "$D" --npz "/tmp/subs/aifssubs_jet_$D.npz" --clim "/tmp/subs/aifssubs_clim_$D.npz" \
+            --out-dir assets/aifssubs || echo "::warning::AIFS-SUBS jet failed: the previous figures stay"
+      - name: Weather-regime labels of every member (the multi-model regime view reads them)
+        env:
+          D: ${{ inputs.date }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          Z="/tmp/subs/aifssubs_z500_$D.npz"
+          [ -s "$Z" ] || exit 0
+          python scripts/regimes/regimes_ecmwf.py --model aifssubs --date "$D" --npz "$Z" || echo "::warning::AIFS-SUBS regimes failed: the previous members stay"
+          # Greenland blocking and the polar vortex: what one does in the members with more or less of the other
+          python scripts/gefs/aifs_links.py --date "$D" --npz "/tmp/subs/aifssubs2_$D.npz" --z500 "$Z" --out assets/aifssubs || echo "::warning::AIFS-SUBS blocking and vortex figure failed: the previous figure stays"
+          # the same members' regimes, split by whether their 10 hPa wind at 60N turns easterly
+          python scripts/geps/vortex_regimes.py --cycle "$D" --model aifssubs --members assets/regimes/data/regimes_members_aifssubs.json \
+            --vortex assets/aifssubs/data/aifssubs_vortex_members.json --out assets/aifssubs || echo "::warning::AIFS-SUBS regimes by the vortex failed; the previous figures stay"
+      - name: The model's own regime forecast and 500 hPa scenarios
+        env:
+          D: ${{ inputs.date }}
+        run: |
+          Z="/tmp/subs/aifssubs_z500_$D.npz"
+          [ -s "$Z" ] || exit 0
+          python scripts/regimes/regimes_aifssubs.py --date "$D" --npz "$Z" --out assets/aifssubs || echo "::warning::AIFS-SUBS regime forecast or scenarios failed: the previous figures stay"
+      # the observed MJO track (band means of 160 days of GEFS analyses) and the teleconnections' references and past runs:
+      # kept between runs, so a run fetches the new days
+      - name: Restore the analyses' band means and the teleconnection files
+        uses: actions/cache@v6
+        with:
+          path: /tmp/subs_mjo
+          key: aifs-subs-mjo-${{ inputs.date }}-${{ github.run_id }}
+          restore-keys: aifs-subs-mjo-
+      - name: The MJO in every member
+        env:
+          D: ${{ inputs.date }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download aifs-subs-ref-v1 --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p aifssubs_rmm_drift.npz -p aifssubs_chi_drift.npz || { echo "::warning::no MJO drift table: the previous figures stay"; exit 0; }
+          python scripts/gefs/aifs_mjo.py --date "$D" --work /tmp/subs --site . --cache /tmp/subs_mjo || echo "::warning::AIFS-SUBS MJO failed: the previous figures stay"
+      - name: The MJO in the members' velocity potential (VPM index, maps and time-longitude chart of the MJO page)
+        env:
+          D: ${{ inputs.date }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          [ -s /tmp/subs/aifssubs_chi_drift.npz ] || exit 0
+          gh release download aifs-subs-run --repo "$GITHUB_REPOSITORY" -D /tmp/subs -p "aifssubs_chi_$D.npz" || { echo "::warning::no member velocity potential for $D: the previous figures stay"; exit 0; }
+          scripts/lib/fetch_frames_ci.sh assets/sst/anim/walker || true  # the analyses since August (published by mjo.yml)
+          python scripts/mjo/src/vpm_forecast.py --aifssubs /tmp/subs --date "$D" || echo "::warning::AIFS-SUBS velocity potential failed: the previous figures stay"
+      - name: Teleconnection indices of every member
+        env:
+          D: ${{ inputs.date }}
+        run: |
+          python scripts/gefs/aifs_telecon.py --date "$D" --work /tmp/subs --site . --cache /tmp/subs_mjo || echo "::warning::AIFS-SUBS teleconnections failed: the previous figures stay"
+      - name: Stratospheric warming against the Arctic Oscillation, member by member (from the indices just made)
+        env:
+          D: ${{ inputs.date }}
+        run: |
+          T="/tmp/subs_mjo/telecon/aifssubs_telecon_$D.npz"
+          [ -s "$T" ] || exit 0
+          python scripts/gefs/aifs_vortex_ao.py --date "$D" --npz "/tmp/subs/aifssubs2_$D.npz" --telecon "$T" --out assets/aifssubs || echo "::warning::AIFS-SUBS warming and AO scatter failed: the previous figure stays"
+      - name: Keep this run's anomalies for the next run's change maps
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          D: ${{ inputs.date }}
+        run: |
+          gh release upload aifs-subs-run "/tmp/subs/aifssubs_run_$D.npz" --clobber --repo "$GITHUB_REPOSITORY"
+          # a week of runs is enough for the change maps; the big run files go after two days
+          old=$(date -u -d "$D - 8 days" +%Y%m%d); big=$(date -u -d "$D - 2 days" +%Y%m%d)
+          gh release view aifs-subs-run --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' | while read -r n; do
+            d=$(echo "$n" | grep -oE '[0-9]{8}' || true); [ -n "$d" ] || continue
+            case "$n" in
+              aifssubs_run_*) lim=$old ;;
+              *) lim=$big ;;
+            esac
+            if [ "$d" -lt "$lim" ]; then gh release delete-asset aifs-subs-run "$n" --yes --repo "$GITHUB_REPOSITORY" || echo "::warning::could not drop $n"; fi
+          done
+      # the weekly means of the anomalies just kept, and of the earlier runs held that the verification database lacks,
+      # into it (scripts/verify/weeks_acc.py; verify-weeks.yml scores them on verification.html): never failing the run
+      - name: Weekly anomalies for the verification
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          scripts/verify/verifydb.sh list > "$RUNNER_TEMP/have.txt"
+          python scripts/verify/weeks_acc.py aifssubs --runs /tmp/subs --have "$RUNNER_TEMP/have.txt" --archive-out "$RUNNER_TEMP/weeks"
+          scripts/verify/verifydb.sh upload "$RUNNER_TEMP/weeks"
+      - name: Publish the member sheets and the daily loops (frames branch)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          dirs=$(find assets/aifssubs/anim assets/sst/anim/bdc_aifssubs -maxdepth 1 -type d ! -path assets/aifssubs/anim 2>/dev/null | sort | tr '\n' ' ')
+          echo "publishing: $dirs"
+          [ -z "$dirs" ] || scripts/lib/publish_frames_ci.sh $dirs
+      - name: Commit & push
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # snapshot + clean resync each attempt (the gefs.yml pattern)
+          SNAP=$(mktemp -d)
+          git add -A assets/aifssubs assets/sst/anim assets/site/cards assets/regimes/data/regimes_members_aifssubs.json assets/sst/data/runs/vortex_aifssubs.json assets/sst/runs/vortex_aifssubs.webp 2>/dev/null || true
+          git diff --staged --name-only -z | tar cf "$SNAP/outs.tar" --null -T - 2>/dev/null || true
+          git diff --staged --name-only --diff-filter=D > "$SNAP/gone.txt"
+          git reset -q
+          for i in 1 2 3 4 5; do
+            if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
+            git reset --hard origin/main
+            tar xf "$SNAP/outs.tar" 2>/dev/null || true
+            while read -r f; do [ -n "$f" ] && rm -f "$f"; done < "$SNAP/gone.txt"
+            git add -A assets/aifssubs assets/sst/anim assets/site/cards assets/regimes/data/regimes_members_aifssubs.json assets/sst/data/runs/vortex_aifssubs.json assets/sst/runs/vortex_aifssubs.webp 2>/dev/null || true
+            # the run joins the MJO page's phase diagram, whose archive every ensemble's job adds to
+            python scripts/mjo/src/phase_runs.py && git add assets/mjo/runs_rmm.json assets/mjo/runs_vpm.json \
+              || echo "::warning::the MJO phase diagram goes without this run"
+            if git diff --staged --quiet; then echo "No changes; skipping commit."; exit 0; fi
+            git commit -q -m "aifs-subs: days 1-46 $(date -u +%Y-%m-%dT%H:%MZ)"
+            if timeout 180 git push; then
+              echo "Pushed on attempt $i."
+              gh workflow run regimes.yml --repo "$GITHUB_REPOSITORY" || echo "::warning::regimes dispatch failed"
+              exit 0
+            fi
+            echo "Push $i rejected; resyncing and retrying…"
+            sleep 5
+          done
+          exit 1

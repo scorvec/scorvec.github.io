@@ -1,0 +1,168 @@
+name: Resolved drag, model by model (study input)
+
+# scripts/aambudget/resolved_models.py: the mountain torque by the size of the hill and the momentum flux of the gravity
+# waves each model resolves, for the IFS control at 0.1 and 0.25 degrees, AIFS single, the control of AIFS-ENS, the GDPS and ERA5 on
+# the same days. A measurement for the studies of the momentum budget and of the AI models: nothing is committed; the
+# combined file is an artifact, kept 90 days. ECMWF forecasts from the Google Cloud mirror, the GDPS from HPFX, ERA5 from the public
+# ARCO-ERA5 bucket, reduced as they are read. Dispatch only.
+on:
+  workflow_dispatch:
+    inputs:
+      start:
+        description: first 00 UTC start date (YYYY-MM-DD; the 0.1-degree files begin on 2026-10-22)
+        required: true
+      runs:
+        description: number of start dates (0 for the terrain test alone)
+        required: true
+      every:
+        description: days between them
+        default: '2'
+      ground:
+        description: start dates (YYYYMMDD ...) whose terrain is tested against their surface pressure
+        default: ''
+      chunk:
+        description: start dates per job
+        default: '4'
+      parallel:
+        description: jobs at once (the account's other workflows share the runners)
+        default: '4'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: resolved-models-${{ inputs.runs == '0' && 'ground' || 'runs' }}
+  cancel-in-progress: false
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+  ECMWF_SOURCES: google
+  ECMWF_MULTISOURCE: "0"
+  PYTHONUNBUFFERED: '1'
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      parts: ${{ steps.p.outputs.parts }}
+    steps:
+      - id: p
+        env:
+          START: ${{ inputs.start }}
+          RUNS: ${{ inputs.runs }}
+          EVERY: ${{ inputs.every }}
+          CHUNK: ${{ inputs.chunk }}
+        run: |
+          set -euo pipefail
+          rows=()
+          for ((i = 0; i < RUNS; i += CHUNK)); do
+            dates=""
+            for ((j = i; j < i + CHUNK && j < RUNS; j++)); do
+              dates+=" $(date -u -d "$START + $((j * EVERY)) day" +%Y%m%d)"
+            done
+            rows+=("{\"n\":$i,\"dates\":\"${dates# }\"}")
+          done
+          echo "parts=[$(IFS=,; echo "${rows[*]}")]" >> "$GITHUB_OUTPUT"
+
+  parts:
+    needs: plan
+    if: inputs.runs != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(inputs.parallel) }}
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aambudget
+            scripts/ecmwf
+            scripts/lib
+            scripts/mjo/src/gwd_drag.py
+            scripts/mjo/src/torque_history_era5.py
+            scripts/mjo/data/reference/era5_orography.nc
+            scripts/constraints.txt
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Dependencies
+        run: pip install --quiet numpy pandas scipy xarray "zarr>=3" gcsfs netCDF4 requests eccodes "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"
+      - name: ${{ matrix.dates }}
+        env:
+          DATES: ${{ matrix.dates }}
+        run: |
+          mkdir -p /tmp/parts
+          read -ra dates <<< "$DATES"
+          python scripts/aambudget/resolved_models.py run --dates "${dates[@]}" --out /tmp/parts/part.npz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: resolved-models-${{ matrix.n }}
+          path: /tmp/parts
+          retention-days: 14
+
+  ground:
+    if: inputs.ground != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aambudget
+            scripts/ecmwf
+            scripts/lib
+            scripts/mjo/src/gwd_drag.py
+            scripts/mjo/src/torque_history_era5.py
+            scripts/mjo/data/reference/era5_orography.nc
+            scripts/constraints.txt
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Dependencies
+        run: pip install --quiet numpy pandas scipy xarray "zarr>=3" gcsfs netCDF4 requests eccodes "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"
+      - name: Terrain against surface pressure
+        env:
+          DATES: ${{ inputs.ground }}
+        run: |
+          set -o pipefail
+          read -ra dates <<< "$DATES"
+          python scripts/aambudget/resolved_models.py ground --dates "${dates[@]}" | tee /tmp/ground.txt
+          { echo '```'; cat /tmp/ground.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  combine:
+    needs: parts
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aambudget
+            scripts/ecmwf
+            scripts/lib
+            scripts/mjo/src/gwd_drag.py
+            scripts/mjo/src/torque_history_era5.py
+            scripts/mjo/data/reference/era5_orography.nc
+            scripts/constraints.txt
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Dependencies
+        run: pip install --quiet numpy pandas scipy xarray "zarr>=3" gcsfs netCDF4 requests eccodes "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: resolved-models-*
+          path: /tmp/parts
+      - name: One file
+        run: python scripts/aambudget/resolved_models.py combine --parts /tmp/parts --out /tmp/resolved_models.npz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: resolved_models_${{ inputs.start }}
+          path: /tmp/resolved_models.npz
+          retention-days: 90

@@ -1,0 +1,80 @@
+<style>
+  main.ef { max-width: min(94vw, 2000px); }
+  main.ef > header { margin-bottom: 0.4rem; }
+  .ef .ss-layout { margin: 1.4rem 0 1.6rem; }
+</style>
+<main class="ef">
+  <header>
+    <h1>ENSO forecasts</h1>
+    <p class="sub">What five seasonal forecast models expect from El Ni&ntilde;o and La Ni&ntilde;a. Updated in the middle of each month.</p>
+  </header>
+
+  <!-- Still charts on the shared stage viewer (assets/stage.js), drawn by scripts/sst/stills_seasonal.py: the plume is
+       the default view. -->
+  <div class="ss-layout">
+    <aside class="ss-rail" id="rail" aria-label="Charts"></aside>
+    <section class="ss-main">
+      <div class="crumb"><div class="path" id="crumb"></div>
+        <div class="nav"><button type="button" id="prevBtn" title="previous (←)">&larr; prev</button><button type="button" id="nextBtn" title="next (→)">next &rarr;</button></div></div>
+      <div class="opts"><div class="controls" id="opts-a"></div><div class="controls" id="opts-b"></div><div class="controls" id="opts-c"></div></div>
+      <div class="stage" id="stage"></div>
+      <p class="cap" id="cap"></p>
+      <div id="about"></div>
+    </section>
+  </div>
+  <div class="lightbox" id="lightbox"><img alt=""></div>
+<template id="about-plume">Copernicus C3S seasonal forecasts (contains modified Copernicus Climate Change Service information 2026); observed: NOAA OISST v2.1.</template>
+<template id="about-odds">Copernicus C3S seasonal forecasts.</template>
+<template id="about-changes">Copernicus C3S seasonal forecasts, successive monthly issues; observed: NOAA OISST v2.1.</template>
+<template id="about-year">CanSIPS (GEM5.2-NEMO + CanESM5) from ECCC&rsquo;s MSC Datamart. Data Source: Environment and Climate Change Canada. Observed: NOAA OISST v2.1.</template>
+<template id="about-where">Copernicus C3S seasonal forecasts; the ocean now: NOAA OISST v2.1; past events: NOAA ERSSTv6.</template>
+<template id="about-history">NOAA CPC&rsquo;s published ONI and RONI; Copernicus C3S seasonal forecasts.</template>
+<script>
+(function () {
+  "use strict";
+  var DIR = "/assets/sst/charts/";
+  function index(plain, relative) { return { label: "Index", items: [["n34", plain], ["roni", relative]] }; }
+  var MONTHLY = index("Niño-3.4", "Relative Niño-3.4"), SEASONAL = index("ONI", "RONI");
+  function chart(label, id, a, file) {
+    return { label: label, about: "about-" + id, a: a, img: function (i) { return DIR + (file ? file(i) : "enso_" + id + "_" + i + ".webp"); } };
+  }
+  window.STAGE = {
+    guide: "/guides/enso-forecasts.html",
+    groups: [{ label: "The forecast", items: [["plume", "Latest forecast"],
+                                              ["odds", "How strong could it get?"],
+                                              ["year", "The next twelve months"],
+                                              ["changes", "How the forecast has changed"],
+                                              ["history", "Compared with past El Niños"],
+                                              ["where", "Where the warm water sits"]] }],
+    products: {
+      plume: chart("Latest forecast", "plume", MONTHLY),
+      odds: chart("How strong could it get?", "odds", SEASONAL),
+      year: chart("The next twelve months", "year", MONTHLY, function (i) { return "csplume_" + i + "_m.webp"; }),
+      changes: chart("How the forecast has changed", "changes", MONTHLY),
+      history: chart("Compared with past El Niños", "history", SEASONAL),
+      where: chart("Where the warm water sits", "where", null, function () { return "enso_where.webp"; })
+    },
+    aliases: { brief: "plume", flavour: "where" }
+  };
+})();
+</script>
+
+</main>
+<script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebPage",
+      "name": "ENSO forecasts: the C3S El Niño plume and how strong the event could get",
+      "url": "https://scorvec.com/enso-forecasts.html",
+      "description": "The latest El Niño and La Niña forecast of five C3S seasonal models: every ensemble member, the chance of each strength, how the forecast has changed from month to month, and how it compares with past El Niños.",
+      "image": "https://scorvec.com/assets/sst/charts/enso_plume_n34.webp",
+      "isPartOf": {"@type": "WebSite", "name": "Shawn Corvec", "url": "https://scorvec.com/"},
+      "author": {"@id": "https://scorvec.com/#person"},
+      "about": [
+        {"@type": "Thing", "name": "El Niño–Southern Oscillation", "sameAs": "https://en.wikipedia.org/wiki/El_Ni%C3%B1o%E2%80%93Southern_Oscillation"},
+        {"@type": "Thing", "name": "Seasonal forecast"}
+      ]
+    }
+    </script>
+<link rel="stylesheet" href="/assets/stage.css">
+<script src="/assets/stage.js" defer></script>

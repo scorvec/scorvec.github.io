@@ -1,0 +1,130 @@
+name: ERA5's drag, part by part (study input)
+
+# scripts/aambudget/drag_parts.py: the parts of ERA5's drag on the atmosphere by the size of the hill (surface roughness,
+# turbulent orographic form drag, the sub-grid scheme's blocking and waves) and the momentum flux of the gravity waves
+# its grid resolves, by east-west wavelength, level and latitude. The input of the momentum budget study
+# (momentum-budget.html). A measurement: nothing is committed; the combined file is an artifact, kept 90 days. ERA5 from
+# Google's public ARCO-ERA5 bucket, ~2 GB for each day taken, reduced as it is read. Dispatch only.
+on:
+  workflow_dispatch:
+    inputs:
+      start:
+        description: first day (YYYY-MM-DD)
+        required: true
+      end:
+        description: last day (YYYY-MM-DD)
+        required: true
+      step:
+        description: days between the days taken
+        default: '1'
+      chunk:
+        description: days of the calendar per job (a multiple of step)
+        default: '7'
+      parallel:
+        description: jobs at once (the account's other workflows share the runners)
+        default: '5'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: drag-parts-${{ inputs.start }}
+  cancel-in-progress: false
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+  PYTHONUNBUFFERED: '1'
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      spans: ${{ steps.p.outputs.spans }}
+    steps:
+      - id: p
+        env:
+          START: ${{ inputs.start }}
+          END: ${{ inputs.end }}
+          CHUNK: ${{ inputs.chunk }}
+        run: |
+          set -euo pipefail
+          rows=()
+          d=$START
+          while [[ ! "$d" > "$END" ]]; do
+            last=$(date -u -d "$d + $((CHUNK - 1)) day" +%F)
+            [[ "$last" > "$END" ]] && last=$END
+            rows+=("{\"start\":\"$d\",\"end\":\"$last\"}")
+            d=$(date -u -d "$d + $CHUNK day" +%F)
+          done
+          echo "spans=[$(IFS=,; echo "${rows[*]}")]" >> "$GITHUB_OUTPUT"
+          echo "${#rows[@]} jobs"
+
+  parts:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(inputs.parallel) }}
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.spans) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aambudget
+            scripts/lib/localdirs.py
+            scripts/mjo/src/gwd_drag.py
+            scripts/mjo/src/torque_history_era5.py
+            scripts/mjo/data/reference/era5_orography.nc
+            scripts/constraints.txt
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Dependencies
+        run: pip install --quiet numpy pandas scipy xarray "zarr>=3" gcsfs netCDF4 "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"
+      - name: ${{ matrix.start }} to ${{ matrix.end }}
+        env:
+          STEP: ${{ inputs.step }}
+        run: |
+          mkdir -p /tmp/parts
+          python scripts/aambudget/drag_parts.py run --start "${{ matrix.start }}" --end "${{ matrix.end }}" \
+            --step "$STEP" --out "/tmp/parts/${{ matrix.start }}.npz"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: drag-parts-${{ matrix.start }}
+          path: /tmp/parts
+          retention-days: 14
+
+  combine:
+    needs: parts
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aambudget
+            scripts/lib/localdirs.py
+            scripts/mjo/src/gwd_drag.py
+            scripts/mjo/src/torque_history_era5.py
+            scripts/mjo/data/reference/era5_orography.nc
+            scripts/constraints.txt
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Dependencies
+        run: pip install --quiet numpy pandas scipy xarray "zarr>=3" gcsfs netCDF4 "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: drag-parts-*
+          path: /tmp/parts
+      - name: One file
+        run: python scripts/aambudget/drag_parts.py combine --parts /tmp/parts --out /tmp/drag_parts.npz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: drag_parts_${{ inputs.start }}_${{ inputs.end }}
+          path: /tmp/drag_parts.npz
+          retention-days: 90

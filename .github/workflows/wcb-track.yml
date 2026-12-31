@@ -1,0 +1,117 @@
+name: WCB track record (every run's belts against ERA5)
+
+# circulation.html, warm conveyor belts: wcb.yml files every published run's counts in the verification database's
+# releases verify-track-YYYY-MM (scripts/verify/verifydb.sh); this job adds ERA5's days as ARCO gets them (ERA5T, ~5 days
+# behind) with the day after, run through the same ELIAS 2.0 networks, and scores days 1-7 (scripts/wcb/wcb_track.py)
+# into assets/sst/data/wcb_track.json. A score is kept only once it is significant. Daily; fired by the dispatcher at
+# 08:10.
+on:
+  schedule:
+    - cron: '10 8 * * *'
+  workflow_dispatch:
+    inputs:
+      check_day:
+        description: 'One ERA5 day YYYYMMDD to build and log without filing or scoring it (blank = the daily job)'
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wcb-track
+  cancel-in-progress: false
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/pip
+          key: pip-mjo-${{ runner.os }}-${{ hashFiles('scripts/mjo/requirements-mjo.txt') }}
+          restore-keys: |
+            pip-mjo-${{ runner.os }}-
+      - name: Python dependencies
+        run: pip install -r scripts/mjo/requirements-mjo.txt h5py
+      - uses: actions/cache@v6
+        id: archive
+        with:
+          path: archive
+          key: wcb-ref-v1-dbea2b2f3d836fb3190b3ca2b2e0c0bc
+      - name: The networks, thresholds and climatology (release wcb-ref-v1)
+        if: steps.archive.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          gh release download wcb-ref-v1 -R "$GITHUB_REPOSITORY" -p wcbmetric_v2.zip
+          echo "dbea2b2f3d836fb3190b3ca2b2e0c0bc  wcbmetric_v2.zip" | md5sum -c -
+          mkdir archive && unzip -q wcbmetric_v2.zip -d archive
+          rm wcbmetric_v2.zip
+      - name: Where the archive's root is
+        id: root
+        run: echo "dir=$(dirname "$(find archive -name calc_wcbmetric_v2.py | head -1)")" >> "$GITHUB_OUTPUT"
+      - name: Check the ERA5 reader on one day
+        if: ${{ inputs.check_day != '' }}
+        run: |
+          python scripts/wcb/wcb_track.py truth --archive "${{ steps.root.outputs.dir }}" \
+            --first "${{ inputs.check_day }}" --last "${{ inputs.check_day }}" --out check
+      - name: ERA5's new days
+        if: ${{ !inputs.check_day }}
+        run: |
+          set -euo pipefail
+          scripts/verify/verifydb.sh list > have.txt
+          python scripts/wcb/wcb_track.py truth --archive "${{ steps.root.outputs.dir }}" --have have.txt --out truth
+          scripts/verify/verifydb.sh upload truth
+      # the database's WCB files from earlier runs: only the new ones are downloaded
+      - uses: actions/cache/restore@v6
+        if: ${{ !inputs.check_day }}
+        with:
+          path: db
+          key: wcb-track-db-${{ github.run_id }}
+          restore-keys: wcb-track-db-
+      - name: The database's WCB files
+        if: ${{ !inputs.check_day }}
+        run: |
+          set -euo pipefail
+          mkdir -p db
+          find truth -name '*.npz' -exec cp {} db/ \;
+          scripts/verify/verifydb.sh list | grep -E '^(wcb-ens-ifs_[0-9]{10}|era5-wcb_[0-9]{8})\.npz$' > want.txt || true
+          missing=$(while read -r n; do [ -e "db/$n" ] || echo "$n"; done < want.txt)
+          # shellcheck disable=SC2086  # the names are meant to split
+          [ -z "$missing" ] || scripts/verify/verifydb.sh get db $missing
+          echo "database: $(find db -name '*.npz' | wc -l) WCB files"
+      - uses: actions/cache/save@v6
+        if: ${{ !inputs.check_day }}
+        with:
+          path: db
+          key: wcb-track-db-${{ github.run_id }}
+      - name: Score
+        if: ${{ !inputs.check_day }}
+        run: python scripts/wcb/wcb_track.py score --archive "${{ steps.root.outputs.dir }}" --db db --out assets/sst/data/wcb_track.json
+      - name: Commit & push
+        if: ${{ !inputs.check_day }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          OUT="assets/sst/data/wcb_track.json"
+          SNAP=$(mktemp -d); cp "$OUT" "$SNAP/"
+          for i in 1 2 3 4 5; do
+            if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
+            git reset --hard origin/main
+            cp "$SNAP/wcb_track.json" "$OUT"
+            git add "$OUT"
+            if git diff --staged --quiet; then echo "No changes; skipping commit."; exit 0; fi
+            git commit -m "data update: WCB track record $(date -u +%Y-%m-%d)"
+            if timeout 180 git push; then echo "Pushed on attempt $i."; exit 0; fi
+            sleep 5
+          done
+          echo "push failed after retries"; exit 1

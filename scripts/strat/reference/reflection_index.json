@@ -1,0 +1,314 @@
+{
+ "built": "2026-12-31",
+ "builder": "scripts/strat/build_reflection_index.py",
+ "period": [
+  "1959-01-08",
+  "2026-10-08"
+ ],
+ "winters": 68,
+ "events": [
+  {
+   "onset": "1959-01-08",
+   "days": 18
+  },
+  {
+   "onset": "1959-02-04",
+   "days": 17
+  },
+  {
+   "onset": "1962-01-31",
+   "days": 24
+  },
+  {
+   "onset": "1964-02-15",
+   "days": 28
+  },
+  {
+   "onset": "1965-01-01",
+   "days": 42
+  },
+  {
+   "onset": "1966-01-21",
+   "days": 22
+  },
+  {
+   "onset": "1967-02-02",
+   "days": 38
+  },
+  {
+   "onset": "1973-12-23",
+   "days": 17
+  },
+  {
+   "onset": "1974-02-08",
+   "days": 32
+  },
+  {
+   "onset": "1977-12-28",
+   "days": 31
+  },
+  {
+   "onset": "1979-01-17",
+   "days": 17
+  },
+  {
+   "onset": "1981-12-21",
+   "days": 23
+  },
+  {
+   "onset": "1982-12-03",
+   "days": 12
+  },
+  {
+   "onset": "1983-01-18",
+   "days": 13
+  },
+  {
+   "onset": "1983-12-12",
+   "days": 19
+  },
+  {
+   "onset": "1986-01-29",
+   "days": 19
+  },
+  {
+   "onset": "1990-01-11",
+   "days": 32
+  },
+  {
+   "onset": "1992-01-02",
+   "days": 20
+  },
+  {
+   "onset": "1993-02-07",
+   "days": 21
+  },
+  {
+   "onset": "1993-12-29",
+   "days": 24
+  },
+  {
+   "onset": "1996-01-21",
+   "days": 48
+  },
+  {
+   "onset": "2003-02-24",
+   "days": 15
+  },
+  {
+   "onset": "2004-12-28",
+   "days": 11
+  },
+  {
+   "onset": "2008-01-09",
+   "days": 27
+  },
+  {
+   "onset": "2008-12-04",
+   "days": 21
+  },
+  {
+   "onset": "2011-12-14",
+   "days": 14
+  },
+  {
+   "onset": "2014-01-16",
+   "days": 22
+  },
+  {
+   "onset": "2014-02-20",
+   "days": 25
+  },
+  {
+   "onset": "2015-02-14",
+   "days": 15
+  },
+  {
+   "onset": "2016-01-02",
+   "days": 62
+  },
+  {
+   "onset": "2018-01-12",
+   "days": 23
+  },
+  {
+   "onset": "2020-01-29",
+   "days": 19
+  },
+  {
+   "onset": "2021-12-19",
+   "days": 15
+  },
+  {
+   "onset": "2022-01-20",
+   "days": 12
+  },
+  {
+   "onset": "2023-01-13",
+   "days": 19
+  },
+  {
+   "onset": "2025-01-12",
+   "days": 57
+  },
+  {
+   "onset": "2026-01-11",
+   "days": 12
+  }
+ ],
+ "left_out": 40,
+ "published": 77,
+ "epo_after": [
+  {
+   "days": [
+    -5,
+    0
+   ],
+   "mean": 0.23,
+   "p": 0.12,
+   "sig": false
+  },
+  {
+   "days": [
+    1,
+    5
+   ],
+   "mean": -0.18,
+   "p": 0.237,
+   "sig": false
+  },
+  {
+   "days": [
+    6,
+    12
+   ],
+   "mean": -0.56,
+   "p": 0.001,
+   "sig": true
+  },
+  {
+   "days": [
+    13,
+    24
+   ],
+   "mean": 0.04,
+   "p": 0.718,
+   "sig": false
+  }
+ ],
+ "tna_after": [
+  {
+   "days": [
+    -5,
+    0
+   ],
+   "mean": 0.36,
+   "p": 0.472,
+   "sig": false
+  },
+  {
+   "days": [
+    1,
+    5
+   ],
+   "mean": 0.44,
+   "p": 0.391,
+   "sig": false
+  },
+  {
+   "days": [
+    6,
+    12
+   ],
+   "mean": -1.77,
+   "p": 0.001,
+   "sig": true
+  },
+  {
+   "days": [
+    13,
+    24
+   ],
+   "mean": -1.26,
+   "p": 0.001,
+   "sig": true
+  }
+ ],
+ "epo_after_published": [
+  {
+   "days": [
+    -5,
+    0
+   ],
+   "mean": 0.35,
+   "p": 0.002,
+   "sig": true
+  },
+  {
+   "days": [
+    1,
+    5
+   ],
+   "mean": -0.26,
+   "p": 0.024,
+   "sig": true
+  },
+  {
+   "days": [
+    6,
+    12
+   ],
+   "mean": -0.42,
+   "p": 0.001,
+   "sig": true
+  },
+  {
+   "days": [
+    13,
+    24
+   ],
+   "mean": 0.13,
+   "p": 0.115,
+   "sig": false
+  }
+ ],
+ "tna_after_published": [
+  {
+   "days": [
+    -5,
+    0
+   ],
+   "mean": 1.52,
+   "p": 0.001,
+   "sig": true
+  },
+  {
+   "days": [
+    1,
+    5
+   ],
+   "mean": 0.9,
+   "p": 0.011,
+   "sig": true
+  },
+  {
+   "days": [
+    6,
+    12
+   ],
+   "mean": -0.72,
+   "p": 0.024,
+   "sig": true
+  },
+  {
+   "days": [
+    13,
+    24
+   ],
+   "mean": -0.37,
+   "p": 0.184,
+   "sig": false
+  }
+ ],
+ "definition": "RI = z(Siberia 45-75N 140-200E) - z(Canada 45-75N 230-280E), v*T* at 100 hPa in 15-day means, standardised over December-March 1979/80-2020/21, ERA5; published = RI > 1 for 10+ days within December-March; events = those with the 10 hPa vortex on each of them in one piece, centred north of 66N and with at least 48 m/s (or the date's median, if lower) around its edge, and in the 30 days after onset no reversal of u(60N, 10 hPa) and no edge wind among the weakest fifth for the date"
+}

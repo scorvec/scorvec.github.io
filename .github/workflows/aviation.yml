@@ -1,0 +1,345 @@
+name: Turbulence forecast and reports
+
+# aviation.html: pilot reports and airliners' measured turbulence of the last four days (scripts/aviation/reports.py) set
+# against the forecast (scripts/aviation/expected.py), and the forecast of the next 48 hours (scripts/aviation/north.py). A
+# new run's maps of North America are made by `parts`, side by side; the page keeps the run before until they are there.
+# Everything goes to the frames store; only the homepage card's picture is committed, when `card` asks for it.
+on:
+  schedule:
+    - cron: '14,44 * * * *'
+  workflow_dispatch:
+    inputs:
+      pilot:
+        description: "Hours of pilot reports to ask for"
+        default: "4"
+      madis:
+        description: "Most hours of measured turbulence to fetch"
+        default: "8"
+      card:
+        description: "Also redraw the homepage card picture"
+        type: boolean
+        default: false
+      again:
+        description: "Make every hour again after a change to a blend: all, or the world's maps and the verdicts only; low: the run's ceilings, visibility and wind shear alone; ice: its icing alone"
+        type: choice
+        options: ['', world, all, low, ice]
+        default: ''
+      sky:
+        description: "Instead: how much of the sky is as rough as a score, from this many hours of the two winters"
+        default: ""
+      drift:
+        description: "With sky: only see whether the last 30 days still fit"
+        type: boolean
+        default: false
+      sky_us:
+        description: "Instead: the same for the two-model blend over the United States (scripts/aviation/hybrid.py)"
+        type: boolean
+        default: false
+      trial:
+        description: "Instead: the maps of North America of these past hours (YYYYMMDDHH, UTC, spaces between), as an artifact"
+        default: ""
+      icing:
+        description: "Instead: set the pilots' reports of icing of this many past hours against the forecast, as an artifact"
+        default: ""
+
+      low_check:
+        description: "Instead: set the flight categories of this many past days against airports' reports, as an artifact"
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aviation-${{ (inputs.sky || inputs.sky_us || inputs.trial || inputs.icing || inputs.low_check) && 'sky' || 'reports' }}
+  cancel-in-progress: false
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt
+  FRAMES_S3_BUCKET: ${{ secrets.FRAMES_S3_BUCKET }}
+  FRAMES_S3_ENDPOINT: ${{ secrets.FRAMES_S3_ENDPOINT }}
+  FRAMES_S3_REGION: ${{ secrets.FRAMES_S3_REGION }}
+  FRAMES_S3_ACCESS_KEY_ID: ${{ secrets.FRAMES_S3_ACCESS_KEY_ID }}
+  FRAMES_S3_SECRET_ACCESS_KEY: ${{ secrets.FRAMES_S3_SECRET_ACCESS_KEY }}
+
+jobs:
+  build:
+    if: ${{ !inputs.sky && !inputs.sky_us && !inputs.trial && !inputs.icing && !inputs.low_check }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      contents: write
+    outputs:
+      shares: ${{ steps.owed.outputs.shares }}
+      run: ${{ steps.owed.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aviation
+            scripts/geps
+            scripts/lib
+            scripts/turbulence
+            assets/records
+            assets/site/cards
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet numpy scipy netCDF4 eccodes Pillow boto3
+      - run: python scripts/aviation/test_reports.py
+      - run: python scripts/aviation/test_expected.py
+      - run: python scripts/aviation/test_hybrid.py
+      - run: python scripts/aviation/test_north.py
+      - run: python scripts/aviation/test_low.py
+      - run: python scripts/aviation/test_icing.py
+      - name: The days so far
+        run: python scripts/lib/frames_store.py seed assets/aviation
+      - name: Read the reports
+        env:
+          PILOT: ${{ inputs.pilot || '4' }}
+          MADIS: ${{ inputs.madis || '8' }}
+        run: python -u scripts/aviation/reports.py assets/aviation --pilot "$PILOT" --madis "$MADIS" || echo "::warning::no pilot reports read"
+      - name: Every hour again
+        if: ${{ inputs.again }}
+        env:
+          AGAIN: ${{ inputs.again }}
+        run: |
+          if [ "$AGAIN" = low ]; then rm -rf assets/aviation/ahead/*/cat_north assets/aviation/ahead/*/llws_north; exit 0; fi
+          if [ "$AGAIN" = ice ]; then rm -rf assets/aviation/ahead/*/ice_north assets/aviation/ahead/*/icep*_north; exit 0; fi
+          rm -rf assets/aviation/expected assets/aviation/ahead/*/world
+          if [ "$AGAIN" = all ]; then rm -rf assets/aviation/north assets/aviation/north_wave assets/aviation/ahead; fi
+      - name: The forecast over North America for the newest hours
+        run: python -u scripts/aviation/north.py hours assets/aviation 2> >(grep -v ECCODES >&2)
+      - name: Set them against the forecast
+        run: python -u scripts/aviation/expected.py hours assets/aviation 2> >(grep -v ECCODES >&2)
+      - name: The world's next 48 hours, once a run of both models is complete
+        run: python -u scripts/aviation/north.py world assets/aviation 2> >(grep -v ECCODES >&2) || echo "::warning::no forecast of the next 48 hours"
+      - name: Publish
+        run: python scripts/lib/frames_store.py sync assets/aviation
+      - name: What is still to be made for North America
+        id: owed
+        run: |
+          shares=$(python scripts/aviation/north.py owed assets/aviation)
+          run=$(python -c 'import json; print(json.load(open("assets/aviation/ahead.json"))["run"])')
+          echo "run $run; ${shares:-nothing owed}"
+          { echo "shares=$shares"; echo "run=$run"; } >> "$GITHUB_OUTPUT"
+      - name: The homepage card
+        if: ${{ inputs.card }}
+        run: |
+          pip install --quiet matplotlib
+          python scripts/aviation/aviation_card.py assets/aviation assets/records/world.json "$RUNNER_TEMP/aviation.webp"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4 5; do
+            if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
+            git reset --hard origin/main
+            cp "$RUNNER_TEMP/aviation.webp" assets/site/cards/aviation.webp
+            git add assets/site/cards/aviation.webp
+            if git diff --staged --quiet; then echo "no changes"; exit 0; fi
+            git commit -q -m "data update: aviation card"
+            if timeout 180 git push; then echo "pushed (attempt $i)"; exit 0; fi
+            sleep 5
+          done
+          echo "push failed after retries"; exit 1
+  parts:
+    needs: build
+    if: ${{ needs.build.outputs.shares }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        hours: ${{ fromJSON(needs.build.outputs.shares) }}
+    env:
+      HERE: assets/aviation/ahead/${{ needs.build.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aviation
+            scripts/geps
+            scripts/lib
+            scripts/turbulence
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet numpy scipy netCDF4 eccodes Pillow boto3
+      - run: python scripts/lib/frames_store.py seed $HERE/storm_world
+      - run: python -u scripts/aviation/north.py make assets/aviation --at $HOURS 2> >(grep -v ECCODES >&2)
+        env:
+          HOURS: ${{ matrix.hours }}
+      - run: python scripts/lib/frames_store.py sync +assets/aviation
+  ready:
+    needs: [build, parts]
+    if: ${{ !cancelled() && needs.build.outputs.shares }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HERE: assets/aviation/ahead/${{ needs.build.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aviation
+            scripts/geps
+            scripts/lib
+            scripts/turbulence
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet numpy scipy netCDF4 eccodes Pillow boto3
+      - run: |
+          mkdir -p assets/aviation
+          python scripts/lib/frames_store.py files $HERE | grep png | python scripts/aviation/north.py ready assets/aviation
+      - run: python scripts/lib/frames_store.py sync +assets/aviation/north.json
+  sky:
+    if: ${{ inputs.sky }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aviation
+            scripts/geps
+            scripts/lib
+            scripts/turbulence
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet numpy scipy netCDF4 eccodes
+      - run: python -u scripts/aviation/expected.py "$WHAT" --many "$MANY" 2> >(grep -v ECCODES >&2)
+        env:
+          MANY: ${{ inputs.sky }}
+          WHAT: ${{ inputs.drift && 'drift' || 'sky' }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: blend
+          path: scripts/aviation/blend.json
+          retention-days: 7
+  sample-us:
+    if: ${{ inputs.sky_us }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aviation
+            scripts/geps
+            scripts/lib
+            scripts/turbulence
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet numpy scipy netCDF4 eccodes
+      - run: python -u scripts/aviation/hybrid.py sample sample --part "$PART" 8 2> >(grep -v ECCODES >&2)
+        env:
+          PART: ${{ matrix.part }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sample-${{ matrix.part }}
+          path: sample
+          retention-days: 7
+  sky-us:
+    needs: sample-us
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aviation
+            scripts/geps
+            scripts/lib
+            scripts/turbulence
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet numpy scipy netCDF4 eccodes
+      - uses: actions/download-artifact@v7
+        with:
+          path: sample
+      - run: python scripts/aviation/hybrid.py sky sample
+      - uses: actions/upload-artifact@v7
+        with:
+          name: blend-us
+          path: scripts/aviation/blend_us.json
+          retention-days: 7
+  trial:
+    if: ${{ inputs.trial }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aviation
+            scripts/geps
+            scripts/lib
+            scripts/turbulence
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet numpy scipy netCDF4 eccodes Pillow
+      - run: python -u scripts/aviation/north.py make maps --at $HOURS 2> >(grep -v ECCODES >&2)
+        env:
+          HOURS: ${{ inputs.trial }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: trial
+          path: maps
+          retention-days: 7
+  icing:
+    if: ${{ inputs.icing }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aviation
+            scripts/geps
+            scripts/lib
+            scripts/turbulence
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet numpy scipy netCDF4 eccodes Pillow boto3
+      - run: python scripts/lib/frames_store.py seed assets/aviation/pilot
+      - run: python -u scripts/aviation/icing_check.py assets/aviation "$HOURS" check 2> >(grep -v ECCODES >&2)
+        env:
+          HOURS: ${{ inputs.icing }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: icing
+          path: check
+          retention-days: 7
+  low-check:
+    if: ${{ inputs.low_check }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/aviation
+            scripts/geps
+            scripts/lib
+            scripts/turbulence
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet numpy scipy netCDF4 eccodes Pillow boto3
+      - run: python scripts/aviation/test_low_check.py
+      - run: python -u scripts/aviation/low_check.py "$DAYS" check 2> >(grep -v ECCODES >&2)
+        env:
+          DAYS: ${{ inputs.low_check }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: low-check
+          path: check
+          retention-days: 7

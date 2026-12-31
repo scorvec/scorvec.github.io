@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>US Weather Balloon Launches &mdash; Made and Missed Since 1958 &middot; Shawn Corvec</title>
+<meta name="description" content="Which US radiosonde stations make their routine 00Z and 12Z launches, and which miss them: every station since 1958, on maps and by month, from NOAA's IGRA archive. Updated weekly.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="US weather balloon launches: made and missed since 1958">
+<meta property="og:description" content="Which US radiosonde stations make their routine 00Z and 12Z launches, and which miss them: every station since 1958, on maps and by month, from NOAA's IGRA archive. Updated weekly.">
+<meta property="og:url" content="https://scorvec.com/skewt/gaps.html">
+<meta property="og:image" content="https://scorvec.com/skewt/og-card.png">
+<meta property="og:site_name" content="Shawn Corvec">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://scorvec.com/skewt/gaps.html">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "WebPage",
+ "name": "US weather balloon launches: made and missed since 1958",
+ "url": "https://scorvec.com/skewt/gaps.html",
+ "description": "Which US radiosonde stations make their routine 00Z and 12Z launches, and which miss them: every station since 1958, on maps and by month, from NOAA's IGRA archive. Updated weekly.",
+ "image": "https://scorvec.com/skewt/og-card.png",
+ "isPartOf": {
+  "@type": "WebSite",
+  "name": "Shawn Corvec",
+  "url": "https://scorvec.com/"
+ },
+ "author": {
+  "@id": "https://scorvec.com/#person"
+ }
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css?v=69c04d87d3">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html:root { --bg:#0b0b12; --panel:#11111c; --ink:#e8e8f0; --muted:#8b8ba3;
+          --accent:#64d2ff; --rule:#23233a; --ink2:#c3c3d4;--muted-tint:#8b8ba3;--edge:#2e2e48;--surface:var(--panel); }
+  body { background:var(--bg); color:var(--ink); font-family:var(--sans); line-height:1.5;
+         -webkit-font-smoothing:antialiased; }
+  nav { display:flex; justify-content:space-between; align-items:center; gap:1.5rem;
+        padding:0.7rem 1.4rem; border-bottom:1px solid var(--rule); }
+  .wrap { max-width:min(2100px, 96vw); margin:0 auto; padding:1.8rem 1.2rem 3rem; }
+  h1 { font-family:var(--serif); font-weight:600; font-size:var(--t-h1); margin:0 0 0.5rem; text-wrap:balance; }
+  h2 { font-size:var(--t-h3); font-weight:600; margin:0; }
+  .lede { color:var(--ink2); margin-bottom:1.1rem; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin-bottom:14px; }
+  .card, .panel { background:var(--panel); border:1px solid var(--rule); border-radius:12px; padding:0.8rem 1rem; min-width:0; }
+  .card .k, .card .s, .sub { color:var(--muted); font-size:0.9rem; }
+  .card .v { font-size:1.7rem; font-weight:600; line-height:1.3; }
+  .charts { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:14px; margin-bottom:14px; }
+  .maps { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:14px; margin-bottom:14px; }
+  @media (max-width:1300px) { .charts { grid-template-columns:repeat(2, minmax(0, 1fr)); } .charts .panel:first-child { grid-column:1 / -1; } }
+  @media (max-width:900px) { .charts, .maps { grid-template-columns:minmax(0, 1fr); } .wrap { padding:1.2rem 0.8rem 2rem; max-width:none; } }
+  .panel svg { display:block; width:100%; margin-top:6px; font-family:var(--sans); }
+  .lg { display:flex; flex-wrap:wrap; gap:2px 14px; color:var(--ink2); font-size:0.9rem; }
+  .lg i { display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:5px; }
+  .head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:6px 18px; min-height:2.2rem; }
+  .head label { display:flex; align-items:center; gap:8px; color:var(--ink2); font-size:0.95rem; flex:0 1 26rem; }
+  .head input { flex:1; min-width:120px; accent-color:var(--accent); }
+  select { background:var(--bg); color:var(--ink); border:1px solid var(--edge); border-radius:8px; padding:6px 10px; font:inherit; font-size:0.95rem; }
+  .dot { cursor:pointer; }
+  .row { display:grid; grid-template-columns:minmax(190px, 1.1fr) 74px 84px minmax(260px, 3fr) minmax(240px, 2.4fr); gap:0 16px; align-items:center;
+         padding:5px 4px; border-bottom:1px solid var(--rule); font-size:0.95rem; }
+  .row > span:nth-child(2), .row > span:nth-child(3) { text-align:right; font-variant-numeric:tabular-nums; }
+  .row.top { color:var(--muted); font-size:0.9rem; align-items:end; }
+  .row button { all:unset; cursor:pointer; color:var(--accent); overflow-wrap:anywhere; }
+  .row button:focus-visible, .dot:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .row svg { margin:0; height:16px; border-radius:3px; background:#1a1a28; }
+  .detail { padding:10px 4px 16px; border-bottom:1px solid var(--rule); }
+  .detail a, .page-about a, footer:not(.sf) a { color:var(--accent); }
+  @media (max-width:900px) {
+    .row { grid-template-columns:minmax(0, 1fr) 58px 66px; gap:4px 10px; padding:8px 0; }
+    .row > span:nth-child(4), .row > span:nth-child(5) { grid-column:1 / -1; }
+    .row.top > span:nth-child(4), .row.top > span:nth-child(5) { display:none; }
+  }
+  .page-about { margin-top:1.6rem; color:var(--ink2); } .page-about p { margin-top:0.6rem; }
+  footer:not(.sf) { max-width:min(2100px, 96vw); margin:0 auto; padding:0.8rem 1.2rem 2.5rem; color:var(--muted);
+           font-size:0.875rem; border-top:1px solid var(--rule); }
+</style>
+<script src="/assets/site.js?v=aafab6987c" defer></script>
+<script data-goatcounter="https://scorvec.goatcounter.com/count" async src="https://gc.zgo.at/count.v4.js" integrity="sha384-nRw6qfbWyJha9LhsOtSb2YJDyZdKvvCFh0fJYlkquSFjUxp9FVNugbfy8q1jdxI+" crossorigin="anonymous"></script>
+</head>
+<body>
+<!-- sh:start -->
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="sh sh--dark" id="site-header">
+  <div class="sh-in">
+    <a class="sh-brand" href="/">Shawn Corvec</a>
+    <button class="sh-toggle" type="button" aria-expanded="false" aria-controls="sh-menu">Menu</button>
+    <nav class="sh-nav" id="sh-menu" aria-label="Site">
+      <ul class="sh-list">
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g0">Models</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g0">
+            <div class="sh-col">
+              <div>
+                <h3>Maps</h3>
+                <ul>
+                  <li><a href="/models.html"><span class="sh-t">North America, short range</span><span class="sh-d">HRRR, RRFS and RDPS: radar, snow, storms</span></a></li>
+                  <li><a href="/samerica-models.html"><span class="sh-t">South America, to day 10</span><span class="sh-d">IFS control and GDPS, with soundings</span></a></li>
+                  <li><a href="/ens-anomalies.html"><span class="sh-t">Global ensembles</span><span class="sh-d">Four ensembles: anomalies and regimes</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Verification</h3>
+                <ul>
+                  <li><a href="/verification.html"><span class="sh-t">Model verification</span><span class="sh-d">Scorecards, maps and the database</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g1">Weather patterns</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g1">
+            <div class="sh-col">
+              <div>
+                <h3>The flow aloft</h3>
+                <ul>
+                  <li><a href="/circulation.html#dt"><span class="sh-t">Jet streams and tropopause</span><span class="sh-d">Tropopause, Pacific and subtropical jets, wave trains</span></a></li>
+                  <li><a href="/circulation.html#wcb"><span class="sh-t">Warm conveyor belts</span><span class="sh-d">Heating, PV, and the belts in 50 members</span></a></li>
+                  <li><a href="/circulation.html#telecon15"><span class="sh-t">Teleconnections</span><span class="sh-d">AO, NAO, PNA and more, calibrated</span></a></li>
+                  <li><a href="/aam.html"><span class="sh-t">Earth’s angular momentum and day length</span><span class="sh-d">Day length, momentum budget, mountain torques</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Moisture and rain</h3>
+                <ul>
+                  <li><a href="/ar.html"><span class="sh-t">Atmospheric rivers</span><span class="sh-d">Moisture plumes, landfall and their odds</span></a></li>
+                  <li><a href="/circulation.html#rainfc"><span class="sh-t">Rain forecast, weeks 1–2</span><span class="sh-d">Four ensembles, bias-adjusted, blended</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g2">Tropics</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g2">
+            <div class="sh-col">
+              <div>
+                <h3>ENSO and the MJO</h3>
+                <ul>
+                  <li><a href="/enso.html"><span class="sh-t">El Niño monitor</span><span class="sh-d">ONI, RONI, the subsurface and winds</span></a></li>
+                  <li><a href="/enso-forecasts.html"><span class="sh-t">ENSO forecasts</span><span class="sh-d">Niño-3.4 from five centres</span></a></li>
+                  <li><a href="/mjo.html"><span class="sh-t">MJO forecast</span><span class="sh-d">Four ensembles on one phase diagram</span></a></li>
+                  <li><a href="/tropical-waves.html"><span class="sh-t">Tropical waves</span><span class="sh-d">Kelvin and Rossby waves, now and ahead</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Circulation</h3>
+                <ul>
+                  <li><a href="/circulation.html#walker"><span class="sh-t">Walker and Hadley cells</span><span class="sh-d">The overturning, its outflow and descent</span></a></li>
+                  <li><a href="/circulation.html#mslp"><span class="sh-t">Tropical Pacific weather</span><span class="sh-d">Pressure, wind and simulated satellite, days 1–15</span></a></li>
+                  <li><a href="/circulation.html#troughs"><span class="sh-t">Convergence and monsoon troughs</span><span class="sh-d">Where the low-level wind converges, days 1–15</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g3">Stratosphere</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g3">
+            <div class="sh-col">
+              <div>
+                <h3>Forecasts</h3>
+                <ul>
+                  <li><a href="/ssw.html"><span class="sh-t">Polar vortex and SSW outlook</span><span class="sh-d">Sudden-warming odds, every vortex forecast, the season ahead</span></a></li>
+                  <li><a href="/reflection.html"><span class="sh-t">Wave reflection</span><span class="sh-d">The reflection index now, and what followed past events</span></a></li>
+                  <li><a href="/stratosphere.html#z10m/aifssubs//one/1"><span class="sh-t">Every ensemble member</span><span class="sh-d">One member at a time, from 10 hPa to the ground</span></a></li>
+                  <li><a href="/strat-models.html"><span class="sh-t">Stratosphere model maps</span><span class="sh-d">Polar maps at every level, zoomable</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Analyses and history</h3>
+                <ul>
+                  <li><a href="/strat-record.html#qbo"><span class="sh-t">QBO and past winters</span><span class="sh-d">The QBO, every warming since 1980, the circulation</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g4">Long range</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g4">
+            <div class="sh-col">
+              <div>
+                <h3>Extended range</h3>
+                <ul>
+                  <li><a href="/subseasonal.html"><span class="sh-t">GEPS, GEFS and AIFS-SUBS</span><span class="sh-d">Three extended ensembles, one switch, now with AIFS-SUBS</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Months and seasons</h3>
+                <ul>
+                  <li><a href="/seasonal.html"><span class="sh-t">Seasonal model forecasts</span><span class="sh-d">Seven C3S systems, CanSIPS to a year</span></a></li>
+                  <li><a href="/monthly-outlook.html"><span class="sh-t">Claude's long-range forecast</span><span class="sh-d">An experiment: seven months ahead</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g5" aria-current="page">Observations</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g5">
+            <div class="sh-col">
+              <div>
+                <h3>Now</h3>
+                <ul>
+                  <li><a href="/satellite.html"><span class="sh-t">Satellite imagery</span><span class="sh-d">Infrared, the Pacific and South America</span></a></li>
+                  <li><a href="/goes.html"><span class="sh-t">GOES-East in true colour</span><span class="sh-d">Full disc and lightning, zoom to 0.5 km</span></a></li>
+                  <li><a href="/skewt/"><span class="sh-t">Sounding explorer</span><span class="sh-d">Radiosondes worldwide, live</span></a></li>
+                  <li><a href="/skewt/gaps.html" aria-current="page"><span class="sh-t">US weather balloon launches</span><span class="sh-d">Made and missed, every site since 1958</span></a></li>
+                  <li><a href="/asos5.html"><span class="sh-t">Five-minute airport observations</span><span class="sh-d">22 major US airports, live</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Against normal</h3>
+                <ul>
+                  <li><a href="/records.html"><span class="sh-t">Global temperature records</span><span class="sh-d">Yesterday's, and today's so far</span></a></li>
+                  <li><a href="/snow.html"><span class="sh-t">Snow cover and depth</span><span class="sh-d">IMS, ERA5 and SNODAS, against normal</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g6">Aviation</button>
+          <div class="sh-menu sh-menu--cols sh-menu--one" id="sh-g6">
+            <div class="sh-col">
+              <div>
+                <h3>Hazards</h3>
+                <ul>
+                  <li><a href="/aviation.html"><span class="sh-t">Aviation hazards</span><span class="sh-d">Turbulence, icing, ceilings, visibility, wind shear</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g7">Climate</button>
+          <div class="sh-menu sh-menu--cols sh-menu--one" id="sh-g7">
+            <div class="sh-col">
+              <div>
+                <h3>Long-term change</h3>
+                <ul>
+                  <li><a href="/cloud-albedo.html"><span class="sh-t">Cloud cover and albedo</span><span class="sh-d">The planet's reflectivity since 2000</span></a></li>
+                  <li><a href="/climate.html"><span class="sh-t">US climate trends</span><span class="sh-d">Every county and month since 1895</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g8">Studies</button>
+          <div class="sh-menu sh-menu--cols sh-menu--one" id="sh-g8">
+            <div class="sh-col">
+              <div>
+                <h3>Studies</h3>
+                <ul>
+                  <li><a href="/enso.html#imp_reg"><span class="sh-t">ENSO impacts on the Americas</span><span class="sh-d">CMIP6 and the observed record</span></a></li>
+                  <li><a href="/mjo.html#mi"><span class="sh-t">MJO impacts</span><span class="sh-d">Each phase, season by season</span></a></li>
+                  <li><a href="/aifs-aam-budget.html"><span class="sh-t">AI models and conservation laws</span><span class="sh-d">Does the AIFS keep the budgets?</span></a></li>
+                  <li><a href="/momentum-budget.html"><span class="sh-t">The momentum budget explained</span><span class="sh-d">Every term, and how models get it</span></a></li>
+                  <li><a href="/torque-enso.html"><span class="sh-t">El Niño and angular momentum</span><span class="sh-d">Why the atmosphere spins up</span></a></li>
+                  <li><a href="/ersst-oisst.html"><span class="sh-t">Two ocean records, one El Niño</span><span class="sh-d">Why OISST and ERSST disagree in 2026</span></a></li>
+                  <li><a href="/solar-strat.html"><span class="sh-t">The solar cycle and the stratosphere</span><span class="sh-d">Three proposed routes, each tested</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu sh-item--me">
+          <button class="sh-link sh-menubtn sh-me" type="button" aria-expanded="false" aria-controls="sh-me">About</button>
+          <div class="sh-menu sh-menu--list sh-menu--me" id="sh-me">
+            <ul>
+              <li><a href="/about.html">About me</a></li>
+              <li><a href="/research.html">Publications</a></li>
+              <li><a href="/topics/">Explainers</a></li>
+              <li><a href="/guides/">Methods</a></li>
+              <li class="sh-me-ext"><a href="https://github.com/scorvec">GitHub</a></li>
+              <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en">Google Scholar</a></li>
+              <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/">LinkedIn</a></li>
+            </ul>
+          </div>
+        </li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<!-- sh:end -->
+<main class="wrap" id="main">
+  <h1>US weather balloon launches: what is made, what is missed</h1>
+  <p class="lede" id="lede">Every routine 00Z and 12Z launch since 1958, station by station.</p>
+  <div class="cards" id="cards"></div>
+  <div class="charts" id="charts">
+    <section class="panel"><h2 id="t-months"></h2><div class="lg"></div><div id="c-months"></div></section>
+    <section class="panel"><h2>The same, by year since 1958</h2><div class="lg"></div><div id="c-years"></div></section>
+    <section class="panel"><h2>On-time soundings a day, whole network</h2><p class="sub">yearly mean; stations close as well as miss launches</p><div id="c-count"></div></section>
+  </div>
+  <div class="maps">
+    <section class="panel"><div class="head"><h2>Last 60 days: launches made on time</h2></div><div class="lg mk"></div><div id="m-now"></div></section>
+    <section class="panel"><div class="head"><h2>In <span id="yr"></span></h2><label>Year <input type="range" id="year" min="1958" step="1" aria-label="Year shown on the map"></label></div><div class="lg mk"></div><div id="m-then"></div></section>
+  </div>
+  <section class="panel">
+    <div class="head"><h2>Station by station</h2>
+      <select id="show" aria-label="Stations listed"><option value="gaps">Behind schedule, last 60 days</option><option value="open">Every open station</option><option value="closed">Closed since 1958</option></select></div>
+    <div id="rows"></div>
+  </section>
+<section class="page-about" id="about">
+  <h2>About this page</h2>
+  <p>Weather balloons are due from every station at 00Z and 12Z. Each of those slots is graded from NOAA's archive (IGRA):
+  <b>on time</b>, filed under that hour or the one beside it; <b>off hour</b>, when there was no launch at that time but another nearer this slot than the other; or <b>missed</b>,
+  when the archive holds no sounding, whether none was launched or none arrived. The record starts in 1958, the first full
+  year of the 00Z and 12Z schedule.</p>
+  <p>More than a year without a sounding counts as a closed station, not as missed launches, so a station that falls silent leaves the percentages after a year; the last box at the top names them. Stations in the 50 states,
+  Puerto Rico and the US-run Pacific islands are included, military ones among them. Sites that never kept the routine schedule
+  (<span id="special"></span>) are left out: they made fewer than 40% of its launches over their whole record. So is Lamont, a Department of Energy research site.</p>
+  <p>The dashed line is 1 November 2026, when the National Weather Service said all 92 of its balloon stations were back to two launches a day
+  (<a href="https://www.click2houston.com/weather/2026/11/05/nws-weather-balloon-launches-frequency-and-coverage-expanded-heres-what-changed/">report</a>).
+  Many had been cut to one a day, or none, from early 2025.</p>
+</section>
+</main>
+<footer>
+  Data: NOAA <a href="https://www.ncei.noaa.gov/products/weather-balloon/integrated-global-radiosonde-archive">IGRA v2</a>, about two days
+  behind; <span id="stamp">updated weekly</span>. State outlines: Natural Earth. Built by Claude (Anthropic), directed by Shawn Corvec.
+</footer>
+<script src="/assets/graticule.js?v=10f3c5f104"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = x => String(x == null ? "" : x).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-", Y0 = 1958, RECENT = 60, RESTORED = "2026-11-01";
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const COL = { on: "#3d9be0", off: "#e0a800", miss: "#e5524a", none: "#1a1a28" };
+// share on time -> colour, best first
+const CLASSES = [[0.95, "#3d9be0", "95% or more"], [0.8, "#7cc4b8", "80 to 95%"], [0.5, "#e8c04a", "50 to 80%"], [0.2, "#ee8a3c", "20 to 50%"], [-1, "#e5524a", "under 20%"]];
+const shade = s => s === null ? COL.none : CLASSES.find(c => s >= c[0])[1];
+const pct = (s, d = 0) => s === null ? "–" : (100 * s).toFixed(d) + "%";
+const total = a => a.on + a.off + a.miss, share = a => total(a) ? a.on / total(a) : null;
+const add = (a, b) => { a.on += b.on; a.off += b.off; a.miss += b.miss; return a; };
+const zero = () => ({ on: 0, off: 0, miss: 0 });
+let all = [], sites = [], months = 0, endMs = 0, endY = 0, outlines = [], opened = null;
+
+const monthOf = (v, m) => ({ on: v.m.on[m] || 0, off: v.m.off[m] || 0, miss: v.m.miss[m] || 0 });
+const span = (v, a, b) => { const t = zero(); for (let m = a; m <= Math.min(b, months - 1); m++) add(t, monthOf(v, m)); return t; };
+const yearOf = (v, y) => span(v, (y - Y0) * 12, (y - Y0) * 12 + 11);
+function daysOf(v, n, back = 0) {                 // the n days that end `back` days before the last
+  const t = zero(), L = (v.days || "").length;
+  for (const c of (v.days || "").slice(Math.max(0, L - 2 * (n + back)), L - 2 * back)) if (c !== ".") t[{ 1: "on", 2: "off", 0: "miss" }[c]]++;
+  return t;
+}
+const sum = f => sites.reduce((t, v) => add(t, f(v)), zero());
+const dayName = ms => { const d = new Date(ms); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
+
+// ---- charts, drawn at their size on the page
+function frame(W, H, L, T, R, Bm, hi, unit) {
+  const step = [1, 2, 5, 10, 20, 25, 50, 100].find(s => hi / s <= 5) || 100, top = Math.ceil(hi / step) * step;
+  const y = v => T + (H - T - Bm) * (1 - v / top);
+  let s = "";
+  for (let v = 0; v <= top; v += step) s += `<path d="M${L} ${y(v)}H${W - R}" stroke="#2b2b40"/><text x="${L - 7}" y="${y(v) + 5}" text-anchor="end">${v}${unit}</text>`;
+  return { y, s };
+}
+const svg = (W, H, inner, name) => `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(name)}" font-size="14" fill="#a9a9be">${inner}<text x="${W - 4}" y="13" text-anchor="end" fill="#8b8ba3">scorvec.com</text></svg>`;
+function bars(el, list, { hi, unit, ticks, mark, name }) {
+  const W = Math.max(280, el.clientWidth), H = W > 700 ? 300 : 250, L = 44, R = 6, T = 22, Bm = 26, w = (W - L - R) / list.length;
+  const f = frame(W, H, L, T, R, Bm, hi, unit);
+  let s = f.s, last = -99;
+  list.forEach((b, i) => {
+    let base = 0;
+    const x = L + i * w, g = b.parts.map(([v, c]) => { const r = `<rect x="${x + w * 0.1}" width="${w * 0.8}" y="${f.y(base + v)}" height="${Math.max(0, f.y(base) - f.y(base + v))}" fill="${c}"/>`; base += v; return r; }).join("");
+    s += `<g>${g}<rect x="${x}" width="${w}" y="${T}" height="${H - T - Bm}" fill="transparent"><title>${esc(b.title)}</title></rect></g>`;
+    if (ticks(b) && x - last > 44) { s += `<text x="${x + w / 2}" y="${H - 7}" text-anchor="middle">${ticks(b)}</text>`; last = x; }
+  });
+  if (mark && mark.at >= 0) {
+    const x = L + mark.at * w;
+    s += `<path d="M${x} ${T}V${H - Bm}" stroke="#e8e8f0" stroke-dasharray="5 4"/><text x="${x - 6}" y="${T + 13}" text-anchor="end" fill="#e8e8f0">${mark.text}</text>`;
+  }
+  el.innerHTML = svg(W, H, s, name);
+}
+const late = (t, label, key) => { const n = total(t) || 1; return { key, parts: [[100 * t.miss / n, COL.miss], [100 * t.off / n, COL.off]], title: `${label}: ${pct(t.miss / n, 1)} missed, ${pct(t.off / n, 1)} off hour, of ${total(t).toLocaleString("en-US")} due` }; };
+function charts() {
+  const from = (2024 - Y0) * 12, byMonth = [], byYear = [], count = [];
+  for (let m = from; m < months; m++) byMonth.push(late(sum(v => monthOf(v, m)), `${MON[m % 12]} ${Y0 + Math.floor(m / 12)}`, m));
+  const doy = Math.round((endMs - Date.UTC(endY, 0, 1)) / 864e5) + 1;
+  for (let y = Y0; y <= endY; y++) {
+    const t = sum(v => yearOf(v, y)), n = y === endY ? doy : (Date.UTC(y + 1, 0, 1) - Date.UTC(y, 0, 1)) / 864e5;
+    byYear.push(late(t, String(y), y));
+    count.push({ key: y, parts: [[t.on / n, COL.on]], title: `${y}: ${(t.on / n).toFixed(0)} on-time soundings a day` });
+  }
+  const top = l => Math.max(...l.map(b => b.parts.reduce((s, p) => s + p[0], 0)));
+  $("t-months").textContent = "Launches missed or moved, by month since 2024";
+  bars($("c-months"), byMonth, { hi: top(byMonth), unit: "%", name: "Share of routine launches missed or moved, by month", ticks: b => b.key % 12 === 0 ? Y0 + b.key / 12 : b.key % 6 === 0 ? "Jul" : "",
+    mark: { at: (+RESTORED.slice(0, 4) - 2024) * 12 + +RESTORED.slice(5, 7) - 1, text: "“back to normal”" } });
+  bars($("c-years"), byYear, { hi: top(byYear), unit: "%", name: "Share of routine launches missed or moved, by year", ticks: b => b.key % 10 === 0 ? b.key : "" });
+  bars($("c-count"), count, { hi: top(count), unit: "", name: "On-time soundings a day, by year", ticks: b => b.key % 10 === 0 ? b.key : "" });
+}
+
+// ---- maps
+function albers(la1, la2, la0, lo0) {
+  const r = Math.PI / 180, s1 = Math.sin(la1 * r), n = (s1 + Math.sin(la2 * r)) / 2, C = Math.cos(la1 * r) ** 2 + 2 * n * s1;
+  const rho = la => Math.sqrt(Math.max(0, C - 2 * n * Math.sin(la * r))) / n, p0 = rho(la0);
+  return { to: (lo, la) => { const d = ((lo - lo0 + 540) % 360 - 180) * r * n, p = rho(la); return [p * Math.sin(d), p * Math.cos(d) - p0]; },
+           from: (x, y) => { const p = Math.hypot(x, p0 + y), d = Math.atan2(x, p0 + y); return [lo0 + d / n / r, Math.asin(Math.max(-1, Math.min(1, (C - (p * n) ** 2) / (2 * n)))) / r]; } };
+}
+const plain = (lo0, la0) => { const k = Math.cos(la0 * Math.PI / 180), r = Math.PI / 180;
+  return { to: (lo, la) => [((lo - lo0 + 540) % 360 - 180) * r * k, -(la - la0) * r], from: (x, y) => [lo0 + x / r / k, la0 - y / r] }; };
+// name, projection, corners that must fit [lon, lat], box in the map's 1000 x 760
+const PANELS = [
+  ["", albers(29.5, 45.5, 38, -96), [[-124.8, 48.6], [-66.6, 46.8], [-81, 24.4], [-119, 32], [-96, 49.4]], [0, 0, 1000, 545], 5],
+  ["Alaska", albers(55, 65, 60, -154), [[-179, 52.5], [-155, 71.6], [-130, 55], [-170, 64]], [0, 553, 330, 207], 10],
+  ["Western Pacific", plain(152, 8), [[132, 17], [174, 3]], [338, 553, 330, 207], 10],
+  ["Hawaii", plain(-157.4, 20.6), [[-160.6, 22.6], [-154.4, 18.6]], [676, 553, 158, 207], 2],
+  ["Puerto Rico", plain(-66.25, 18.2), [[-67.5, 18.9], [-65, 17.5]], [842, 553, 158, 99], 1],
+  ["American Samoa", plain(-170.7, -14.3), [[-172, -13.6], [-169.4, -15]], [842, 660, 158, 100], 1]];
+const home = v => v.la < 0 ? 5 : v.lo > 100 ? 2 : v.lo > -70 && v.la < 20 ? 4 : v.la > 50 ? 1 : v.la < 23 && v.lo < -150 ? 3 : 0;
+function map(el, of, when) {
+  const W = Math.max(300, el.clientWidth), k = W / 1000, H = Math.round(760 * k), big = W > 620, R = big ? Math.max(6.5, 7.5 * k) : 4.2;
+  let s = "";
+  PANELS.forEach(([name, pr, fit, bx, every], i) => {
+    const [x0, y0, w, h] = bx.map(q => q * k), P = fit.map(q => pr.to(...q));
+    const ax = Math.min(...P.map(p => p[0])), bxx = Math.max(...P.map(p => p[0])), ay = Math.min(...P.map(p => p[1])), by = Math.max(...P.map(p => p[1]));
+    const m = i ? 6 : 14, z = Math.min((w - 2 * m) / (bxx - ax), (h - 2 * m) / (by - ay)), cx = w / 2 - z * (ax + bxx) / 2, cy = h / 2 - z * (ay + by) / 2;
+    const px = (lo, la) => { const q = pr.to(lo, la); return [cx + z * q[0], cy + z * q[1]]; }, f = v => v.toFixed(1);
+    const line = a => a.map((q, j) => `${j ? "L" : "M"}${f(q[0])} ${f(q[1])}`).join("");
+    let land = "";
+    for (const ring of outlines) {
+      const pts = [];
+      let seen = false;
+      for (let j = 0; j < ring.length; j += 2) { const q = px(ring[j], ring[j + 1]); pts.push(q); seen = seen || (q[0] > -40 && q[0] < w + 40 && q[1] > -40 && q[1] < h + 40); }
+      if (seen && Math.max(...pts.map(q => Math.abs(q[0]))) < 6 * w) land += line(pts) + "Z";
+    }
+    const g = Graticule.of({ w, h, every, ll: (x, y) => pr.from((x - cx) / z, (y - cy) / z), px });
+    const grid = g.runs.map(r => line(r.at.filter(q => q && isFinite(q[0]) && isFinite(q[1])))).join("");
+    const names = !big ? "" : g.runs.map(r => {                 // latitudes named at the left edge, longitudes at the bottom
+      const q = r.at.find((q, j) => { const n = r.at[j + 1]; return n && (r.lat ? q[0] <= 4 && n[0] > 4 && q[1] > (i ? 40 : 24) && q[1] < h - 22 : (q[1] - h + 6) * (n[1] - h + 6) <= 0 && q[0] > 40 && q[0] < w - 40); });
+      return q && !(i > 2) ? `<text x="${f(r.lat ? 4 : q[0])}" y="${f(r.lat ? q[1] - 3 : h - 5)}" ${r.lat ? "" : 'text-anchor="middle"'} fill="#8b8ba3">${r.name}</text>` : "";
+    }).join("");
+    const dots = sites.filter(v => home(v) === i).map(v => ({ v, t: of(v) })).filter(d => total(d.t)).sort((a, b) => share(b.t) - share(a.t)).map(({ v, t }) => {
+      const q = px(v.lo, v.la), sh = share(t);
+      return `<circle class="dot" tabindex="0" data-g="${esc(v.g)}" cx="${f(q[0])}" cy="${f(q[1])}" r="${R}" fill="${shade(sh)}" stroke="#0b0b12" stroke-width="1.3"><title>${esc(v.n)}, ${when}: ${pct(sh)} on time, ${pct(t.off / total(t))} off hour, ${pct(t.miss / total(t))} missed</title></circle>`;
+    }).join("");
+    s += `<svg x="${f(x0)}" y="${f(y0)}" width="${f(w)}" height="${f(h)}" overflow="hidden"><rect width="100%" height="100%" rx="6" fill="#0e0e18" stroke="#2b2b40"/>` +
+      `<path d="${land}" fill="#23233a" stroke="#4a4a68" stroke-width="0.8"/><path d="${grid}" fill="none" stroke="#a9a9be" stroke-opacity="0.28" stroke-dasharray="4 4"/>${names}${dots}` +
+      (name && (big || i < 4) ? `<text x="7" y="17" fill="#c3c3d4">${big || i !== 2 ? name : "W Pacific"}</text>` : "") + "</svg>";
+  });
+  el.innerHTML = svg(W, H, s, `Map of balloon stations, ${when}`);
+}
+function thenMap() {
+  const y = +$("year").value;
+  $("yr").textContent = `${y}${y === endY ? " so far" : ""}: ${sites.filter(v => total(yearOf(v, y))).length} stations`;
+  map($("m-then"), v => yearOf(v, y), String(y));
+}
+
+// ---- stations
+function strip(cells, w = 0.92) {                 // [colour or null] side by side, one path a colour
+  const by = {};
+  cells.forEach((c, i) => { if (c) (by[c] = by[c] || []).push(`M${i} 0h${w}v1h-${w}z`); });
+  return `<svg viewBox="0 0 ${cells.length} 1" preserveAspectRatio="none" shape-rendering="crispEdges" aria-hidden="true">${Object.entries(by).map(([c, d]) => `<path fill="${c}" d="${d.join("")}"/>`).join("")}</svg>`;
+}
+const years = () => Array.from({ length: endY - Y0 + 1 }, (_, i) => Y0 + i);
+function detail(v) {
+  const small = $("rows").clientWidth < 700, ys = years().filter(y => total(yearOf(v, y))), W = $("rows").clientWidth - 8, L = 44, w = (W - L) / ys.length, h = small ? 13 : 16;
+  let s = "", last = -99;
+  ys.forEach((y, i) => {
+    for (let m = 0; m < 12; m++) {
+      const t = monthOf(v, (y - Y0) * 12 + m);
+      if (total(t)) s += `<rect x="${(L + i * w).toFixed(1)}" y="${m * h}" width="${Math.max(1, w - 1).toFixed(1)}" height="${h - 1}" fill="${shade(share(t))}"><title>${MON[m]} ${y}: ${t.on} on time, ${t.off} off hour, ${t.miss} missed</title></rect>`;
+    }
+    const x = L + i * w;
+    if ((ys.length < 12 || y % (small ? 10 : 5) === 0) && x - last > 40) { s += `<text x="${x}" y="${12 * h + 16}">${y}</text>`; last = x; }
+  });
+  for (let m = 0; m < 12; m += 3) s += `<text x="0" y="${m * h + 13}">${MON[m]}</text>`;
+  return `<div class="detail"><p class="sub">On time, month by month · last sounding ${dayName(Date.parse(v.last))} · <a href="./#${encodeURIComponent(v.id)}">open its soundings</a></p>
+    <svg width="${W}" height="${12 * h + 22}" viewBox="0 0 ${W} ${12 * h + 22}" font-size="14" fill="#a9a9be" role="img" aria-label="${esc(v.n)}: launches on time by month">${s}</svg></div>`;
+}
+function rows() {
+  const mode = $("show").value, now = v => share(daysOf(v, RECENT)), was = v => share(daysOf(v, RECENT, 365));
+  const list = sites.filter(v => mode === "closed" ? !v.open : v.open && (mode === "open" || now(v) < 0.95));
+  list.sort(mode === "closed" ? (a, b) => b.last.localeCompare(a.last) : (a, b) => now(a) - now(b) || a.n.localeCompare(b.n));
+  const ys = years(), STATE = { 1: COL.on, 2: COL.off, 0: COL.miss };
+  $("rows").innerHTML = `<div class="row top"><span>Station</span><span>last 60 days</span><span>a year earlier</span><span>on time each year, ${Y0} to ${endY}</span><span>last 60 days, 00Z and 12Z</span></div>` +
+    list.map(v => `<div class="row" data-g="${esc(v.g)}"><span><button aria-expanded="${opened === v.g}">${esc(v.n)}</button></span>
+      <span>${pct(now(v))}</span><span>${pct(was(v))}</span>
+      <span data-k="y">${strip(ys.map(y => { const t = yearOf(v, y); return total(t) ? shade(share(t)) : null; }))}</span>
+      <span data-k="d">${v.open ? strip([...(v.days || "").slice(-2 * RECENT)].map(c => STATE[c] || null), 1) : `last sounding ${dayName(Date.parse(v.last))}`}</span></div>${opened === v.g ? detail(v) : ""}`).join("") +
+    (list.length ? "" : `<p class="sub" style="padding:10px 4px">Every open station made at least 95% of its launches on time.</p>`);
+}
+function openSite(g, jump) {
+  opened = opened === g && !jump ? null : g;
+  const v = sites.find(x => x.g === g);
+  if (jump) $("show").value = v.open ? "open" : "closed";
+  rows();
+  if (jump) document.querySelector(`.row[data-g="${g}"]`).scrollIntoView({ block: "center", behavior: "smooth" });
+}
+$("rows").addEventListener("click", e => { const b = e.target.closest("button"); if (b) openSite(b.closest(".row").dataset.g); });
+$("rows").addEventListener("mousemove", e => {      // the strip's cell under the pointer
+  const c = e.target.closest("[data-k]"), r = c && c.querySelector("svg");
+  if (!r) return;
+  const v = sites.find(x => x.g === c.closest(".row").dataset.g), b = r.getBoundingClientRect(), f = Math.min(0.9999, Math.max(0, (e.clientX - b.left) / b.width));
+  if (c.dataset.k === "y") { const y = Y0 + Math.floor(f * (endY - Y0 + 1)), t = yearOf(v, y); c.title = `${y}: ${total(t) ? pct(share(t)) + " on time" : "closed"}`; }
+  else { const i = Math.floor(f * 2 * RECENT), st = { 1: "on time", 2: "off hour", 0: "missed" }[v.days.slice(-2 * RECENT)[i]] || "closed"; c.title = `${dayName(endMs - (RECENT - 1 - Math.floor(i / 2)) * 864e5)} ${i % 2 ? "12" : "00"}Z: ${st}`; }
+});
+for (const id of ["m-now", "m-then"]) {
+  $(id).addEventListener("click", e => { if (e.target.dataset.g) openSite(e.target.dataset.g, true); });
+  $(id).addEventListener("keydown", e => { if (e.key === "Enter" && e.target.dataset.g) openSite(e.target.dataset.g, true); });
+}
+$("show").addEventListener("change", () => { opened = null; rows(); });
+$("year").addEventListener("input", thenMap);
+
+function cards() {
+  const live = sites.filter(v => v.open), a = sum(v => daysOf(v, RECENT)), b = sum(v => daysOf(v, RECENT, 365));
+  const usual = sum(v => span(v, (2015 - Y0) * 12, (2025 - Y0) * 12 - 1));
+  const full = back => sites.filter(v => share(daysOf(v, RECENT, back)) >= 0.9).length, due = back => sites.filter(v => total(daysOf(v, RECENT, back))).length;
+  const card = (k, v, s) => `<div class="card"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
+  const gone = sites.filter(v => !v.open && v.last >= "2022");
+  const poor = back => sites.filter(v => { const s = share(daysOf(v, RECENT, back)); return s !== null && s < 0.55; }).length;
+  $("cards").innerHTML = card("Launches made on time, last 60 days", pct(share(a), 1), `${pct(share(b), 1)} on the same days a year earlier`) +
+    card("What was usual, 2015 to 2024", pct(share(usual), 1), "on time, ten-year mean") +
+    card("Stations at 90% or better", `${full(0)} of ${due(0)}`, `${full(365)} of ${due(365)} a year earlier`) +
+    card("Stations at one launch a day or fewer", poor(0), `${poor(365)} a year earlier`) +
+    card("Silent for over a year, since 2022", gone.length, gone.map(v => v.n).join(", ") + (gone.length ? "; not in the percentages" : ""));
+  $("stamp").textContent = `record to ${dayName(endMs)}, updated ${all.updated}`;
+}
+const draw = () => { charts(); map($("m-now"), v => daysOf(v, RECENT), "last 60 days"); thenMap(); rows(); };
+Promise.all(["gaps-history.json", "us-states.json"].map(u => fetch(u).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }))).then(([d, o]) => {
+  outlines = o;
+  endMs = Date.parse(d.end); endY = +d.end.slice(0, 4);
+  all = Object.entries(d.stations).map(([g, v]) => ({ ...v, g, m: Object.fromEntries(["on", "off", "miss"].map(k => [k, [...v[k]].map(c => DIGITS.indexOf(c))])) }));
+  all.updated = d.updated;
+  months = all[0].on.length;
+  const ever = v => share(span(v, 0, months - 1));
+  all.forEach(v => { v.open = endMs - Date.parse(v.last) <= 365 * 864e5; });
+  sites = all.filter(v => ever(v) >= 0.4 && total(span(v, 0, months - 1)) >= 180);
+  $("special").textContent = all.filter(v => v.open && !sites.includes(v)).map(v => v.n).join(", ");
+  document.querySelectorAll(".lg").forEach(k => { k.innerHTML = (k.classList.contains("mk") ? CLASSES.map(c => [c[1], c[2]]) : [[COL.miss, "missed"], [COL.off, "off hour"]]).map(([c, l]) => `<span><i style="background:${c}"></i>${l}</span>`).join(""); });
+  $("year").max = endY; $("year").value = 2025;
+  cards(); draw();
+  let was = innerWidth, t;
+  addEventListener("resize", () => { if (innerWidth !== was) { was = innerWidth; clearTimeout(t); t = setTimeout(draw, 150); } });
+}).catch(e => {
+  console.error(e);
+  $("cards").innerHTML = "<p class='sub'>The launch record could not be loaded. Reload the page to try again.</p>";
+});
+</script>
+<!-- sf:start -->
+<footer class="sf sf--dark">
+  <div class="sf-in">
+    <p class="sf-disclaimer" role="note">This is not an operationally supported site. It is constantly being updated and improved by AI agents, with little human input. Products do not update in real time, may be delayed or break often, have not been checked for accuracy, and should not be relied on.</p>
+    <div class="sf-group">
+      <p class="sf-h" role="heading" aria-level="2">This site</p>
+      <ul>
+        <li><a href="/">Home</a></li>
+        <li><a href="/topics/">Explainers</a></li>
+        <li><a href="/guides/">Methods</a></li>
+        <li><a href="/stats.html">Visitor stats</a></li>
+      </ul>
+      <p class="sf-cite"><b>Using something from this site?</b> Please credit Shawn Corvec, scorvec.com, with a link to the page, and the data sources it names. <a href="/about.html#cite">How to cite</a></p>
+    </div>
+    <div class="sf-group sf-group--me">
+      <p class="sf-h" role="heading" aria-level="2">Shawn Corvec</p>
+      <ul>
+        <li><a href="/about.html">About</a></li>
+        <li><a href="/research.html">Publications</a></li>
+        <li><a href="https://github.com/scorvec" rel="noopener">GitHub</a></li>
+        <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/" rel="noopener">LinkedIn</a></li>
+        <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en" rel="noopener">Google Scholar</a></li>
+      </ul>
+      <p class="sf-contact">Questions or corrections? Contact me at <a href="mailto:shawn@scorvec.com">shawn@scorvec.com</a></p>
+    </div>
+  </div>
+</footer>
+<!-- sf:end -->
+</body>
+</html>

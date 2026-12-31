@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The momentum budget explained · Shawn Corvec</title>
+<meta name="description" content="What speeds the atmosphere up and slows it down: friction, mountain torque and parameterized drag, how weather models compute each one, the false drag their numerics can add, and the pitfalls of closing the budget.">
+<link rel="canonical" href="https://scorvec.com/momentum-budget.html">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="author" content="Shawn Corvec">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Earth's atmospheric momentum budget explained">
+<meta property="og:description" content="What speeds the atmosphere up and slows it down: friction, mountain torque and parameterized drag, how weather models compute each one, the false drag their numerics can add, and the pitfalls of closing the budget.">
+<meta property="og:url" content="https://scorvec.com/momentum-budget.html">
+<meta property="og:image" content="https://scorvec.com/studies/momentum-budget/hill_pressure.webp">
+<meta property="og:site_name" content="Shawn Corvec">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "Article",
+ "headline": "Earth's atmospheric momentum budget explained",
+ "description": "What speeds the atmosphere up and slows it down: friction, mountain torque and parameterized drag, how weather models compute each one, the false drag their numerics can add, and the pitfalls of closing the budget.",
+ "url": "https://scorvec.com/momentum-budget.html",
+ "image": [
+  "https://scorvec.com/studies/momentum-budget/hill_pressure.webp"
+ ],
+ "datePublished": "2026-12-30",
+ "author": {
+  "@type": "Person",
+  "name": "Shawn Corvec",
+  "url": "https://scorvec.com/about.html"
+ }
+}
+</script>
+<script src="/assets/site.js?v=aafab6987c" defer></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/site.css?v=69c04d87d3">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});" integrity="sha384-43gviWU0YVjaDtb/GhzOouOXtZMP/7XUzwPTstBeZFe/+rCMvRwr4yROQP43s0Xk" crossorigin="anonymous"></script>
+<style>
+  body { background: var(--bg); color: var(--ink); margin: 0; }
+  .study { font-size: clamp(1.12rem, 0.98rem + 0.36vw, 1.75rem); max-width: clamp(46rem, 22rem + 42vw, 100rem); margin: 0 auto; padding: 2rem clamp(1rem, 4vw, 3rem) 3.5rem; }   /* text and column both grow with the window: 21 px on a 960 px column at 1440 px, 23 px on 1160 px at 1920, 25 px on 1430 px at 2560 */
+  .ai-note { font-size: 0.9em; line-height: 1.5; margin: 2.2rem 0 0; padding: 0.65rem 0.95rem; background: var(--accent-light); border-left: 3px solid var(--accent); border-radius: 0 4px 4px 0; }
+  .study figcaption, .study .tcap { font-size: 0.86em; }   /* beats site.css "html figcaption" (rem) so captions scale with the text */
+  .study .crumbs { font-size: 0.92em; color: var(--muted); margin-bottom: 1.2rem; }
+  .study .crumbs a { color: inherit; }
+  .study h1 { text-align: left; margin: 0 0 0.5rem; }
+  .study .dek { color: var(--muted); font-size: 1.05em; margin: 0 0 1.4rem; }
+  .study h2 { margin: 3rem 0 0.8rem; text-align: left; }
+  .study h3 { margin: 2.2rem 0 0.6rem; text-align: left; }
+  .study p, .study li { line-height: 1.75; }   /* open leading: these pages are long reads */
+  .study p { margin: 0 0 1.15em; }
+  .study ul { padding-left: 1.2rem; }
+  .study li { margin: 0.7rem 0; }
+  .study a { color: var(--accent); text-underline-offset: 0.2em; }
+  .study .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.2rem 0; }
+  .lede { border: 1px solid var(--rule); border-left: 4px solid var(--accent); background: #fff;
+          padding: 0.2rem 1.2rem 0.4rem; margin: 0 0 1.6rem; }
+  .lede h2 { margin-top: 0.9rem; }
+  .study .lede { font-size: 1em; max-width: none; }   /* site.css sizes .lede in rem, larger than the text */
+  figure { margin: 1.6rem 0 2rem; }
+  .study svg.art { display: block; width: 100%; height: auto; font-family: inherit; }   /* the cartoons */
+  .art-narrow { display: none; }   /* a wide drawing's phone form: the same drawing in two halves, one above the other */
+  @media (max-width: 600px) {
+    .art-wide { display: none; }
+    .art-narrow { display: block; }
+    .art-narrow svg + svg { margin-top: 0.4rem; }
+    .study .katex-display { font-size: 0.85em; }   /* a display equation fits the column */
+  }
+  figure img { display: block; max-width: 100%; height: auto; max-height: 85vh; margin: 0 auto; border: 1px solid var(--rule); background: #fff; }   /* the file's own width (its width attribute), never upscaled */
+  figcaption, .tcap { color: #6f6b64; font-size: 0.92em; margin-top: 0.5rem; line-height: 1.5; }
+  .tw { overflow-x: auto; margin: 0.8rem 0 0; }
+  .study .tw, .study .katex-display { width: max-content; min-width: 100%; max-width: calc(100vw - 3rem); box-sizing: border-box;
+                                      position: relative; left: 50%; transform: translateX(-50%); }   /* wide tables and equations run past the text column, centred, before they scroll */
+  table.res { border-collapse: collapse; width: 100%; font-size: 0.92em; font-variant-numeric: tabular-nums; }
+  table.res th, table.res td { padding: 0.35rem 0.55rem; border-bottom: 1px solid var(--rule); text-align: right; white-space: nowrap; }
+  table.res th[scope=row], table.res thead th:first-child, table.res tr.grp th { text-align: left; }
+  table.res thead th { border-bottom: 2px solid #29321f; }
+  table.res tr.grp th { padding-top: 0.8rem; font-weight: 700; border-bottom: none; }
+  table.res tr.diff th, table.res tr.diff td { font-weight: 600; }
+  .ns { color: #6f6b64; font-style: italic; font-weight: 400 !important; }
+  .sig, .ci { color: #6f6b64; font-weight: 400; font-size: 0.92em; }
+  .refs { font-size: 0.95em; } .refs li { margin: 0.4rem 0; }
+  .credits { font-size: 0.92em; }
+  .byline { color: #6f6b64; font-size: 0.92em; margin-top: 2.2rem; }
+  #lb { position: fixed; inset: 0; background: rgba(20, 22, 18, 0.88); display: none; align-items: center; justify-content: center;
+        z-index: 1000; cursor: zoom-out; padding: 1rem; }
+  #lb.on { display: flex; }
+  #lb img { max-width: 100%; max-height: 100%; background: #fff; }
+  @media (max-width: 600px) { .study { padding: 1.2rem 1rem 2.5rem; } table.res { font-size: 0.85em; } }
+  @media (max-width: 600px) {   /* no sideways scrolling: each row is its label on one line and its three values under it */
+    .study .tw { width: auto; min-width: 0; max-width: 100%; left: auto; transform: none; overflow-x: visible; }
+    table.res, table.res thead, table.res tbody { display: block; }
+    table.res tr { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--rule); }
+    table.res thead tr { border-bottom: 2px solid #29321f; align-items: flex-end; }
+    table.res thead { position: sticky; top: 65px; z-index: 1; background: var(--bg); }   /* the column headings stay under the site header */
+    table.res tr.grp { border-bottom: none; }
+    table.res th, table.res td, table.res thead th { flex: 1 1 0; min-width: 0; white-space: normal; border-bottom: none; padding: 0.15rem 0.2rem 0.3rem; text-align: left; }
+    table.res th[scope=row], table.res tr.grp th, table.res thead th:first-child { flex: 0 0 100%; padding-bottom: 0; }
+    table.res th[scope=row] { padding-top: 0.4rem; }
+    table.res thead th:first-child:empty { display: none; }
+    table.res .sig, table.res .ci { display: block; font-size: 0.92em; }
+  }
+
+  .refs li { overflow-wrap: anywhere; }
+  figure video { display: block; max-width: 100%; height: auto; max-height: 85vh; margin: 0 auto; border: 1px solid var(--rule); }
+</style>
+<script data-goatcounter="https://scorvec.goatcounter.com/count" async src="https://gc.zgo.at/count.v4.js" integrity="sha384-nRw6qfbWyJha9LhsOtSb2YJDyZdKvvCFh0fJYlkquSFjUxp9FVNugbfy8q1jdxI+" crossorigin="anonymous"></script>
+</head>
+<body>
+<!-- sh:start -->
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="sh" id="site-header">
+  <div class="sh-in">
+    <a class="sh-brand" href="/">Shawn Corvec</a>
+    <button class="sh-toggle" type="button" aria-expanded="false" aria-controls="sh-menu">Menu</button>
+    <nav class="sh-nav" id="sh-menu" aria-label="Site">
+      <ul class="sh-list">
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g0">Models</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g0">
+            <div class="sh-col">
+              <div>
+                <h3>Maps</h3>
+                <ul>
+                  <li><a href="/models.html"><span class="sh-t">North America, short range</span><span class="sh-d">HRRR, RRFS and RDPS: radar, snow, storms</span></a></li>
+                  <li><a href="/samerica-models.html"><span class="sh-t">South America, to day 10</span><span class="sh-d">IFS control and GDPS, with soundings</span></a></li>
+                  <li><a href="/ens-anomalies.html"><span class="sh-t">Global ensembles</span><span class="sh-d">Four ensembles: anomalies and regimes</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Verification</h3>
+                <ul>
+                  <li><a href="/verification.html"><span class="sh-t">Model verification</span><span class="sh-d">Scorecards, maps and the database</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g1">Weather patterns</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g1">
+            <div class="sh-col">
+              <div>
+                <h3>The flow aloft</h3>
+                <ul>
+                  <li><a href="/circulation.html#dt"><span class="sh-t">Jet streams and tropopause</span><span class="sh-d">Tropopause, Pacific and subtropical jets, wave trains</span></a></li>
+                  <li><a href="/circulation.html#wcb"><span class="sh-t">Warm conveyor belts</span><span class="sh-d">Heating, PV, and the belts in 50 members</span></a></li>
+                  <li><a href="/circulation.html#telecon15"><span class="sh-t">Teleconnections</span><span class="sh-d">AO, NAO, PNA and more, calibrated</span></a></li>
+                  <li><a href="/aam.html"><span class="sh-t">Earth’s angular momentum and day length</span><span class="sh-d">Day length, momentum budget, mountain torques</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Moisture and rain</h3>
+                <ul>
+                  <li><a href="/ar.html"><span class="sh-t">Atmospheric rivers</span><span class="sh-d">Moisture plumes, landfall and their odds</span></a></li>
+                  <li><a href="/circulation.html#rainfc"><span class="sh-t">Rain forecast, weeks 1–2</span><span class="sh-d">Four ensembles, bias-adjusted, blended</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g2">Tropics</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g2">
+            <div class="sh-col">
+              <div>
+                <h3>ENSO and the MJO</h3>
+                <ul>
+                  <li><a href="/enso.html"><span class="sh-t">El Niño monitor</span><span class="sh-d">ONI, RONI, the subsurface and winds</span></a></li>
+                  <li><a href="/enso-forecasts.html"><span class="sh-t">ENSO forecasts</span><span class="sh-d">Niño-3.4 from five centres</span></a></li>
+                  <li><a href="/mjo.html"><span class="sh-t">MJO forecast</span><span class="sh-d">Four ensembles on one phase diagram</span></a></li>
+                  <li><a href="/tropical-waves.html"><span class="sh-t">Tropical waves</span><span class="sh-d">Kelvin and Rossby waves, now and ahead</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Circulation</h3>
+                <ul>
+                  <li><a href="/circulation.html#walker"><span class="sh-t">Walker and Hadley cells</span><span class="sh-d">The overturning, its outflow and descent</span></a></li>
+                  <li><a href="/circulation.html#mslp"><span class="sh-t">Tropical Pacific weather</span><span class="sh-d">Pressure, wind and simulated satellite, days 1–15</span></a></li>
+                  <li><a href="/circulation.html#troughs"><span class="sh-t">Convergence and monsoon troughs</span><span class="sh-d">Where the low-level wind converges, days 1–15</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g3">Stratosphere</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g3">
+            <div class="sh-col">
+              <div>
+                <h3>Forecasts</h3>
+                <ul>
+                  <li><a href="/ssw.html"><span class="sh-t">Polar vortex and SSW outlook</span><span class="sh-d">Sudden-warming odds, every vortex forecast, the season ahead</span></a></li>
+                  <li><a href="/reflection.html"><span class="sh-t">Wave reflection</span><span class="sh-d">The reflection index now, and what followed past events</span></a></li>
+                  <li><a href="/stratosphere.html#z10m/aifssubs//one/1"><span class="sh-t">Every ensemble member</span><span class="sh-d">One member at a time, from 10 hPa to the ground</span></a></li>
+                  <li><a href="/strat-models.html"><span class="sh-t">Stratosphere model maps</span><span class="sh-d">Polar maps at every level, zoomable</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Analyses and history</h3>
+                <ul>
+                  <li><a href="/strat-record.html#qbo"><span class="sh-t">QBO and past winters</span><span class="sh-d">The QBO, every warming since 1980, the circulation</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g4">Long range</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g4">
+            <div class="sh-col">
+              <div>
+                <h3>Extended range</h3>
+                <ul>
+                  <li><a href="/subseasonal.html"><span class="sh-t">GEPS, GEFS and AIFS-SUBS</span><span class="sh-d">Three extended ensembles, one switch, now with AIFS-SUBS</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Months and seasons</h3>
+                <ul>
+                  <li><a href="/seasonal.html"><span class="sh-t">Seasonal model forecasts</span><span class="sh-d">Seven C3S systems, CanSIPS to a year</span></a></li>
+                  <li><a href="/monthly-outlook.html"><span class="sh-t">Claude's long-range forecast</span><span class="sh-d">An experiment: seven months ahead</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g5">Observations</button>
+          <div class="sh-menu sh-menu--cols" id="sh-g5">
+            <div class="sh-col">
+              <div>
+                <h3>Now</h3>
+                <ul>
+                  <li><a href="/satellite.html"><span class="sh-t">Satellite imagery</span><span class="sh-d">Infrared, the Pacific and South America</span></a></li>
+                  <li><a href="/goes.html"><span class="sh-t">GOES-East in true colour</span><span class="sh-d">Full disc and lightning, zoom to 0.5 km</span></a></li>
+                  <li><a href="/skewt/"><span class="sh-t">Sounding explorer</span><span class="sh-d">Radiosondes worldwide, live</span></a></li>
+                  <li><a href="/skewt/gaps.html"><span class="sh-t">US weather balloon launches</span><span class="sh-d">Made and missed, every site since 1958</span></a></li>
+                  <li><a href="/asos5.html"><span class="sh-t">Five-minute airport observations</span><span class="sh-d">22 major US airports, live</span></a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="sh-col">
+              <div>
+                <h3>Against normal</h3>
+                <ul>
+                  <li><a href="/records.html"><span class="sh-t">Global temperature records</span><span class="sh-d">Yesterday's, and today's so far</span></a></li>
+                  <li><a href="/snow.html"><span class="sh-t">Snow cover and depth</span><span class="sh-d">IMS, ERA5 and SNODAS, against normal</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g6">Aviation</button>
+          <div class="sh-menu sh-menu--cols sh-menu--one" id="sh-g6">
+            <div class="sh-col">
+              <div>
+                <h3>Hazards</h3>
+                <ul>
+                  <li><a href="/aviation.html"><span class="sh-t">Aviation hazards</span><span class="sh-d">Turbulence, icing, ceilings, visibility, wind shear</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g7">Climate</button>
+          <div class="sh-menu sh-menu--cols sh-menu--one" id="sh-g7">
+            <div class="sh-col">
+              <div>
+                <h3>Long-term change</h3>
+                <ul>
+                  <li><a href="/cloud-albedo.html"><span class="sh-t">Cloud cover and albedo</span><span class="sh-d">The planet's reflectivity since 2000</span></a></li>
+                  <li><a href="/climate.html"><span class="sh-t">US climate trends</span><span class="sh-d">Every county and month since 1895</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu">
+          <button class="sh-link sh-menubtn" type="button" aria-expanded="false" aria-controls="sh-g8" aria-current="page">Studies</button>
+          <div class="sh-menu sh-menu--cols sh-menu--one" id="sh-g8">
+            <div class="sh-col">
+              <div>
+                <h3>Studies</h3>
+                <ul>
+                  <li><a href="/enso.html#imp_reg"><span class="sh-t">ENSO impacts on the Americas</span><span class="sh-d">CMIP6 and the observed record</span></a></li>
+                  <li><a href="/mjo.html#mi"><span class="sh-t">MJO impacts</span><span class="sh-d">Each phase, season by season</span></a></li>
+                  <li><a href="/aifs-aam-budget.html"><span class="sh-t">AI models and conservation laws</span><span class="sh-d">Does the AIFS keep the budgets?</span></a></li>
+                  <li><a href="/momentum-budget.html" aria-current="page"><span class="sh-t">The momentum budget explained</span><span class="sh-d">Every term, and how models get it</span></a></li>
+                  <li><a href="/torque-enso.html"><span class="sh-t">El Niño and angular momentum</span><span class="sh-d">Why the atmosphere spins up</span></a></li>
+                  <li><a href="/ersst-oisst.html"><span class="sh-t">Two ocean records, one El Niño</span><span class="sh-d">Why OISST and ERSST disagree in 2026</span></a></li>
+                  <li><a href="/solar-strat.html"><span class="sh-t">The solar cycle and the stratosphere</span><span class="sh-d">Three proposed routes, each tested</span></a></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </li>
+        <li class="sh-item sh-has-menu sh-item--me">
+          <button class="sh-link sh-menubtn sh-me" type="button" aria-expanded="false" aria-controls="sh-me">About</button>
+          <div class="sh-menu sh-menu--list sh-menu--me" id="sh-me">
+            <ul>
+              <li><a href="/about.html">About me</a></li>
+              <li><a href="/research.html">Publications</a></li>
+              <li><a href="/topics/">Explainers</a></li>
+              <li><a href="/guides/">Methods</a></li>
+              <li class="sh-me-ext"><a href="https://github.com/scorvec">GitHub</a></li>
+              <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en">Google Scholar</a></li>
+              <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/">LinkedIn</a></li>
+            </ul>
+          </div>
+        </li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<!-- sh:end -->
+<main id="main">
+<article class="study">
+  <p class="crumbs"><a href="/">Home</a> › Studies › The momentum budget explained</p>
+  <h1>Earth's atmospheric momentum budget explained</h1>
+  <p class="dek">The atmosphere speeds up and slows down only as the ground pushes on it. This page takes that push apart term by
+  term: what each one is, how a weather model computes it, what a model's arithmetic can add, and where budgets go wrong.</p>
+
+  <section class="lede">
+  <h2>The short answer</h2>
+  <ul>
+    <li><b>Three torques, one budget.</b> Friction, pressure on the mountains a grid can see, and a scheme's drag for the hills it cannot
+    together explain 94% of the day-to-day change in the atmosphere's angular momentum in ERA5.</li>
+    <li><b>The mountain torque is a pressure force, not a drag law.</b> Nothing in its formula depends on the wind, and it can speed the air
+    up as well as slow it down. But the drag of every mountain wave and blocked flow a grid resolves is inside it.</li>
+    <li><b>There is more than one drag.</b> At 30–60°N turbulent orographic form drag, which ERA5 counts as friction, slows the air 2.5 times as much as
+    its whole scheme for blocking and gravity waves.</li>
+    <li><b>Models split the mountains at the grid.</b> Over idealized terrain a 25 km grid carries 38% of the wave drag
+    itself and a 2.5 km grid 94%. So a model's parameterized gravity-wave drag is never all of it: the rest is in the mountain torque.</li>
+    <li><b>Numerics can make a drag that looks real.</b> Weighting each time step 0.6 to 0.4 toward its end, a common way to keep
+    long steps smooth, shifted the pressure over short hills and gave them a drag they should not have.</li>
+    <li><b>The budget still closed.</b> The false drag is a real pressure difference in the model, so it is counted as mountain torque. A closed
+    budget shows that a model agrees with itself, not that its torques are right.</li>
+    <li><b>On a coarse global grid some momentum simply went missing.</b> In a simple global model the same weighting barely changed the pattern of the mountain
+    torque, yet the scheme itself lost more momentum from all ten starting dates.</li>
+  </ul>
+  </section>
+
+  <h2>The law</h2>
+  <p>Angular momentum about the Earth's axis is mass times eastward speed times distance from the axis. The atmosphere's total, $M$,
+  has two parts:</p>
+  $$M=\underbrace{\int u\,a\cos\varphi\;dm}_{\text{wind}}+\underbrace{\int \Omega\,a^2\cos^2\!\varphi\;dm}_{\text{mass}}$$
+  <p>The first is the wind relative to the ground. The second is the air's share of the Earth's own spin, and it changes
+  when air moves toward or away from the equator. Nothing inside the atmosphere can change the sum. Storms, jets and the
+  Hadley cell only pass momentum around, so the total answers to the ground alone:</p>
+  $$\frac{dM}{dt}=T_{\text{friction}}+\underbrace{T_{\text{mountain}}+T_{\text{parameterized}}}_{\text{pressure on terrain}}$$
+  <p>Nature has two torques, friction and pressure. A model has three, because its grid cuts the second in two: the mountains it sees, whose
+  torque it works out from its own pressure, and the smaller hills, whose drag a scheme has to estimate.</p>
+  <p>Torques are counted here in Hadley (1 Hadley = 10<sup>18</sup> N m), positive when they speed the air up toward the east.
+  What the air gains the solid Earth loses: one Hadley held for a day lengthens the day by 1.4 millionths of a second.</p>
+  <figure id="cartoon-torques"><div class="art-wide"><svg viewBox="0 0 960 430" class="art" role="img" aria-label="Three panels. Higher pressure upwind of a mountain range pushes the range along. Waves rise from hills too small for a model&#x27;s grid and break aloft, slowing the air there. The sea surface slows the wind next to it."><defs><linearGradient id="mb-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9c4de"/><stop offset="1" stop-color="#eaf2f9"/></linearGradient><clipPath id="mb-clip"><rect width="960" height="430" rx="14"/></clipPath></defs><g clip-path="url(#mb-clip)"><rect width="960" height="330" fill="url(#mb-sky)"/><rect y="330" width="640" height="100" fill="#7fa86b"/><rect x="640" y="330" width="320" height="100" fill="#5f8fa8"/><path d="M70 330 L160 150 L160 330 Z" fill="#a19a8e"/><path d="M160 150 L250 330 L160 330 Z" fill="#8b8478"/><circle cx="48" cy="216" r="26" fill="#c8611f" stroke="#fff" stroke-width="3"/><text x="48.0" y="226.0" font-size="28" text-anchor="middle" fill="#fff" font-weight="700">H</text><circle cx="272" cy="216" r="26" fill="#2f6fb0" stroke="#fff" stroke-width="3"/><text x="272.0" y="226.0" font-size="28" text-anchor="middle" fill="#fff" font-weight="700">L</text><line x1="60" y1="276" x2="88" y2="276" stroke="#c8611f" stroke-width="7" stroke-linecap="round"/><polygon points="99.2,276.0 80.3,285.1 80.3,266.9" fill="#c8611f"/><line x1="248" y1="276" x2="230" y2="276" stroke="#2f6fb0" stroke-width="4" stroke-linecap="round"/><polygon points="223.6,276.0 234.4,270.8 234.4,281.2" fill="#2f6fb0"/><rect x="51.1" y="100.0" width="217.8" height="30.0" rx="15.0" fill="#fff" fill-opacity="0.94"/><text x="160.0" y="122.0" font-size="17" text-anchor="middle" fill="#1c1c1a" font-weight="600">the air pushes the range</text><path d="M372 330 q18 -52 36 0 q18 -52 36 0 q18 -52 36 0 q18 -52 36 0 q18 -52 36 0 q18 -52 36 0 Z" fill="#8b8478"/><path d="M440.0 296.0 Q444.4 281.7 433.3 271.7 Q422.3 261.6 426.7 247.3 Q431.0 233.1 420.0 223.0 Q409.0 212.9 413.3 198.7 Q417.7 184.4 406.7 174.3 Q395.6 164.3 400.0 150.0" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><path d="M480.0 296.0 Q484.4 281.7 473.3 271.7 Q462.3 261.6 466.7 247.3 Q471.0 233.1 460.0 223.0 Q449.0 212.9 453.3 198.7 Q457.7 184.4 446.7 174.3 Q435.6 164.3 440.0 150.0" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><path d="M520.0 296.0 Q524.4 281.7 513.3 271.7 Q502.3 261.6 506.7 247.3 Q511.0 233.1 500.0 223.0 Q489.0 212.9 493.3 198.7 Q497.7 184.4 486.7 174.3 Q475.6 164.3 480.0 150.0" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><path d="M560.0 296.0 Q564.4 281.7 553.3 271.7 Q542.3 261.6 546.7 247.3 Q551.0 233.1 540.0 223.0 Q529.0 212.9 533.3 198.7 Q537.7 184.4 526.7 174.3 Q515.6 164.3 520.0 150.0" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><line x1="540" y1="132" x2="440" y2="132" stroke="#1c1c1a" stroke-width="6" stroke-linecap="round"/><polygon points="430.4,132.0 446.6,124.2 446.6,139.8" fill="#1c1c1a"/><rect x="358.8" y="80.0" width="242.3" height="30.0" rx="15.0" fill="#fff" fill-opacity="0.94"/><text x="480.0" y="102.0" font-size="17" text-anchor="middle" fill="#1c1c1a" font-weight="600">breaking waves slow the air</text><line x1="690" y1="306" x2="730" y2="306" stroke="#2f6fb0" stroke-width="5" stroke-linecap="round"/><polygon points="738.0,306.0 724.5,312.5 724.5,299.5" fill="#2f6fb0"/><line x1="704" y1="272" x2="778" y2="272" stroke="#2f6fb0" stroke-width="5" stroke-linecap="round"/><polygon points="786.0,272.0 772.5,278.5 772.5,265.5" fill="#2f6fb0"/><line x1="718" y1="238" x2="826" y2="238" stroke="#2f6fb0" stroke-width="5" stroke-linecap="round"/><polygon points="834.0,238.0 820.5,244.5 820.5,231.5" fill="#2f6fb0"/><line x1="732" y1="204" x2="874" y2="204" stroke="#2f6fb0" stroke-width="5" stroke-linecap="round"/><polygon points="882.0,204.0 868.5,210.5 868.5,197.5" fill="#2f6fb0"/><line x1="746" y1="170" x2="922" y2="170" stroke="#2f6fb0" stroke-width="5" stroke-linecap="round"/><polygon points="930.0,170.0 916.5,176.5 916.5,163.5" fill="#2f6fb0"/><path d="M656 344 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2"/><path d="M700 344 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2"/><path d="M744 344 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2"/><path d="M788 344 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2"/><path d="M832 344 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2"/><path d="M876 344 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2"/><path d="M920 344 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2"/><rect x="682.9" y="100.0" width="234.2" height="30.0" rx="15.0" fill="#fff" fill-opacity="0.94"/><text x="800.0" y="122.0" font-size="17" text-anchor="middle" fill="#1c1c1a" font-weight="600">the surface slows the wind</text><circle cx="32" cy="38" r="15" fill="#1c1c1a" stroke="#fff" stroke-width="2.5"/><text x="32.0" y="43.4" font-size="17.25" text-anchor="middle" fill="#fff" font-weight="700">1</text><text x="58.0" y="45.0" font-size="21" text-anchor="start" fill="#1c1c1a" font-weight="700">Mountain torque</text><text x="160.0" y="388.0" font-size="19" text-anchor="middle" fill="#fff" font-weight="600">pressure on slopes</text><circle cx="352" cy="38" r="15" fill="#1c1c1a" stroke="#fff" stroke-width="2.5"/><text x="352.0" y="43.4" font-size="17.25" text-anchor="middle" fill="#fff" font-weight="700">2</text><text x="378.0" y="45.0" font-size="21" text-anchor="start" fill="#1c1c1a" font-weight="700">Parameterized drag</text><text x="480.0" y="388.0" font-size="19" text-anchor="middle" fill="#fff" font-weight="600">hills below the grid</text><line x1="320" y1="0" x2="320" y2="430" stroke="#fff" stroke-width="6"/><circle cx="672" cy="38" r="15" fill="#1c1c1a" stroke="#fff" stroke-width="2.5"/><text x="672.0" y="43.4" font-size="17.25" text-anchor="middle" fill="#fff" font-weight="700">3</text><text x="698.0" y="45.0" font-size="21" text-anchor="start" fill="#1c1c1a" font-weight="700">Friction</text><text x="800.0" y="388.0" font-size="19" text-anchor="middle" fill="#fff" font-weight="600">all surfaces</text><line x1="640" y1="0" x2="640" y2="430" stroke="#fff" stroke-width="6"/></g></svg></div><div class="art-narrow"><svg viewBox="0 0 320 430" class="art" role="img" aria-label="Three panels. Higher pressure upwind of a mountain range pushes the range along. Waves rise from hills too small for a model&#x27;s grid and break aloft, slowing the air there. The sea surface slows the wind next to it."><defs><linearGradient id="mb-sky-n0" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9c4de"/><stop offset="1" stop-color="#eaf2f9"/></linearGradient><clipPath id="mb-clip-n0"><rect width="960" height="430" rx="14"/></clipPath></defs><g clip-path="url(#mb-clip-n0)"><rect width="960" height="330" fill="url(#mb-sky-n0)"/><rect y="330" width="640" height="100" fill="#7fa86b"/><rect x="640" y="330" width="320" height="100" fill="#5f8fa8"/><path d="M70 330 L160 150 L160 330 Z" fill="#a19a8e"/><path d="M160 150 L250 330 L160 330 Z" fill="#8b8478"/><circle cx="48" cy="216" r="26" fill="#c8611f" stroke="#fff" stroke-width="3"/><text x="48.0" y="226.0" font-size="28" text-anchor="middle" fill="#fff" font-weight="700">H</text><circle cx="272" cy="216" r="26" fill="#2f6fb0" stroke="#fff" stroke-width="3"/><text x="272.0" y="226.0" font-size="28" text-anchor="middle" fill="#fff" font-weight="700">L</text><line x1="60" y1="276" x2="88" y2="276" stroke="#c8611f" stroke-width="7" stroke-linecap="round"/><polygon points="99.2,276.0 80.3,285.1 80.3,266.9" fill="#c8611f"/><line x1="248" y1="276" x2="230" y2="276" stroke="#2f6fb0" stroke-width="4" stroke-linecap="round"/><polygon points="223.6,276.0 234.4,270.8 234.4,281.2" fill="#2f6fb0"/><rect x="51.1" y="100.0" width="217.8" height="30.0" rx="15.0" fill="#fff" fill-opacity="0.94"/><text x="160.0" y="122.0" font-size="17" text-anchor="middle" fill="#1c1c1a" font-weight="600">the air pushes the range</text><path d="M372 330 q18 -52 36 0 q18 -52 36 0 q18 -52 36 0 q18 -52 36 0 q18 -52 36 0 q18 -52 36 0 Z" fill="#8b8478"/><path d="M440.0 296.0 Q444.4 281.7 433.3 271.7 Q422.3 261.6 426.7 247.3 Q431.0 233.1 420.0 223.0 Q409.0 212.9 413.3 198.7 Q417.7 184.4 406.7 174.3 Q395.6 164.3 400.0 150.0" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><path d="M480.0 296.0 Q484.4 281.7 473.3 271.7 Q462.3 261.6 466.7 247.3 Q471.0 233.1 460.0 223.0 Q449.0 212.9 453.3 198.7 Q457.7 184.4 446.7 174.3 Q435.6 164.3 440.0 150.0" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><path d="M520.0 296.0 Q524.4 281.7 513.3 271.7 Q502.3 261.6 506.7 247.3 Q511.0 233.1 500.0 223.0 Q489.0 212.9 493.3 198.7 Q497.7 184.4 486.7 174.3 Q475.6 164.3 480.0 150.0" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><path d="M560.0 296.0 Q564.4 281.7 553.3 271.7 Q542.3 261.6 546.7 247.3 Q551.0 233.1 540.0 223.0 Q529.0 212.9 533.3 198.7 Q537.7 184.4 526.7 174.3 Q515.6 164.3 520.0 150.0" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><line x1="540" y1="132" x2="440" y2="132" stroke="#1c1c1a" stroke-width="6" stroke-linecap="round"/><polygon points="430.4,132.0 446.6,124.2 446.6,139.8" fill="#1c1c1a"/><rect x="358.8" y="80.0" width="242.3" height="30.0" rx="15.0" fill="#fff" fill-opacity="0.94"/><text x="480.0" y="102.0" font-size="17" text-anchor="middle" fill="#1c1c1a" font-weight="600">breaking waves slow the air</text><line x1="690" y1="306" x2="730" y2="306" stroke="#2f6fb0" stroke-width="5" stroke-linecap="round"/><polygon points="738.0,306.0 724.5,312.5 724.5,299.5" fill="#2f6fb0"/><line x1="704" y1="272" x2="778" y2="272" stroke="#2f6fb0" stroke-width="5" stroke-linecap="round"/><polygon points="786.0,272.0 772.5,278.5 772.5,265.5" fill="#2f6fb0"/><line x1="718" y1="238" x2="826" y2="238" stroke="#2f6fb0" stroke-width="5" stroke-linecap="round"/><polygon points="834.0,238.0 820.5,244.5 820.5,231.5" fill="#2f6fb0"/><line x1="732" y1="204" x2="874" y2="204" stroke="#2f6fb0" stroke-width="5" stroke-linecap="round"/><polygon points="882.0,204.0 868.5,210.5 868.5,197.5" fill="#2f6fb0"/><line x1="746" y1="170" x2="922" y2="170" stroke="#2f6fb0" stroke-width="5" stroke-linecap="round"/><polygon points="930.0,170.0 916.5,176.5 916.5,163.5" fill="#2f6fb0"/><path d="M656 344 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2"/><path d="M700 344 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2"/><path d="M744 344 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2"/><path d="M788 344 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2"/><path d="M832 344 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2"/><path d="M876 344 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2"/><path d="M920 344 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2"/><rect x="682.9" y="100.0" width="234.2" height="30.0" rx="15.0" fill="#fff" fill-opacity="0.94"/><text x="800.0" y="122.0" font-size="17" text-anchor="middle" fill="#1c1c1a" font-weight="600">the surface slows the wind</text><circle cx="32" cy="38" r="15" fill="#1c1c1a" stroke="#fff" stroke-width="2.5"/><text x="32.0" y="43.4" font-size="17.25" text-anchor="middle" fill="#fff" font-weight="700">1</text><text x="58.0" y="45.0" font-size="21" text-anchor="start" fill="#1c1c1a" font-weight="700">Mountain torque</text><text x="160.0" y="388.0" font-size="19" text-anchor="middle" fill="#fff" font-weight="600">pressure on slopes</text><circle cx="352" cy="38" r="15" fill="#1c1c1a" stroke="#fff" stroke-width="2.5"/><text x="352.0" y="43.4" font-size="17.25" text-anchor="middle" fill="#fff" font-weight="700">2</text><text x="378.0" y="45.0" font-size="21" text-anchor="start" fill="#1c1c1a" font-weight="700">Parameterized drag</text><text x="480.0" y="388.0" font-size="19" text-anchor="middle" fill="#fff" font-weight="600">hills below the grid</text><line x1="320" y1="0" x2="320" y2="430" stroke="#fff" stroke-width="6"/><circle cx="672" cy="38" r="15" fill="#1c1c1a" stroke="#fff" stroke-width="2.5"/><text x="672.0" y="43.4" font-size="17.25" text-anchor="middle" fill="#fff" font-weight="700">3</text><text x="698.0" y="45.0" font-size="21" text-anchor="start" fill="#1c1c1a" font-weight="700">Friction</text><text x="800.0" y="388.0" font-size="19" text-anchor="middle" fill="#fff" font-weight="600">all surfaces</text><line x1="640" y1="0" x2="640" y2="430" stroke="#fff" stroke-width="6"/></g></svg><svg viewBox="320 0 320 430" class="art" aria-hidden="true"><defs><linearGradient id="mb-sky-n1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9c4de"/><stop offset="1" stop-color="#eaf2f9"/></linearGradient><clipPath id="mb-clip-n1"><rect width="960" height="430" rx="14"/></clipPath></defs><g clip-path="url(#mb-clip-n1)"><rect width="960" height="330" fill="url(#mb-sky-n1)"/><rect y="330" width="640" height="100" fill="#7fa86b"/><rect x="640" y="330" width="320" height="100" fill="#5f8fa8"/><path d="M70 330 L160 150 L160 330 Z" fill="#a19a8e"/><path d="M160 150 L250 330 L160 330 Z" fill="#8b8478"/><circle cx="48" cy="216" r="26" fill="#c8611f" stroke="#fff" stroke-width="3"/><text x="48.0" y="226.0" font-size="28" text-anchor="middle" fill="#fff" font-weight="700">H</text><circle cx="272" cy="216" r="26" fill="#2f6fb0" stroke="#fff" stroke-width="3"/><text x="272.0" y="226.0" font-size="28" text-anchor="middle" fill="#fff" font-weight="700">L</text><line x1="60" y1="276" x2="88" y2="276" stroke="#c8611f" stroke-width="7" stroke-linecap="round"/><polygon points="99.2,276.0 80.3,285.1 80.3,266.9" fill="#c8611f"/><line x1="248" y1="276" x2="230" y2="276" stroke="#2f6fb0" stroke-width="4" stroke-linecap="round"/><polygon points="223.6,276.0 234.4,270.8 234.4,281.2" fill="#2f6fb0"/><rect x="51.1" y="100.0" width="217.8" height="30.0" rx="15.0" fill="#fff" fill-opacity="0.94"/><text x="160.0" y="122.0" font-size="17" text-anchor="middle" fill="#1c1c1a" font-weight="600">the air pushes the range</text><path d="M372 330 q18 -52 36 0 q18 -52 36 0 q18 -52 36 0 q18 -52 36 0 q18 -52 36 0 q18 -52 36 0 Z" fill="#8b8478"/><path d="M440.0 296.0 Q444.4 281.7 433.3 271.7 Q422.3 261.6 426.7 247.3 Q431.0 233.1 420.0 223.0 Q409.0 212.9 413.3 198.7 Q417.7 184.4 406.7 174.3 Q395.6 164.3 400.0 150.0" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><path d="M480.0 296.0 Q484.4 281.7 473.3 271.7 Q462.3 261.6 466.7 247.3 Q471.0 233.1 460.0 223.0 Q449.0 212.9 453.3 198.7 Q457.7 184.4 446.7 174.3 Q435.6 164.3 440.0 150.0" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><path d="M520.0 296.0 Q524.4 281.7 513.3 271.7 Q502.3 261.6 506.7 247.3 Q511.0 233.1 500.0 223.0 Q489.0 212.9 493.3 198.7 Q497.7 184.4 486.7 174.3 Q475.6 164.3 480.0 150.0" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><path d="M560.0 296.0 Q564.4 281.7 553.3 271.7 Q542.3 261.6 546.7 247.3 Q551.0 233.1 540.0 223.0 Q529.0 212.9 533.3 198.7 Q537.7 184.4 526.7 174.3 Q515.6 164.3 520.0 150.0" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><line x1="540" y1="132" x2="440" y2="132" stroke="#1c1c1a" stroke-width="6" stroke-linecap="round"/><polygon points="430.4,132.0 446.6,124.2 446.6,139.8" fill="#1c1c1a"/><rect x="358.8" y="80.0" width="242.3" height="30.0" rx="15.0" fill="#fff" fill-opacity="0.94"/><text x="480.0" y="102.0" font-size="17" text-anchor="middle" fill="#1c1c1a" font-weight="600">breaking waves slow the air</text><line x1="690" y1="306" x2="730" y2="306" stroke="#2f6fb0" stroke-width="5" stroke-linecap="round"/><polygon points="738.0,306.0 724.5,312.5 724.5,299.5" fill="#2f6fb0"/><line x1="704" y1="272" x2="778" y2="272" stroke="#2f6fb0" stroke-width="5" stroke-linecap="round"/><polygon points="786.0,272.0 772.5,278.5 772.5,265.5" fill="#2f6fb0"/><line x1="718" y1="238" x2="826" y2="238" stroke="#2f6fb0" stroke-width="5" stroke-linecap="round"/><polygon points="834.0,238.0 820.5,244.5 820.5,231.5" fill="#2f6fb0"/><line x1="732" y1="204" x2="874" y2="204" stroke="#2f6fb0" stroke-width="5" stroke-linecap="round"/><polygon points="882.0,204.0 868.5,210.5 868.5,197.5" fill="#2f6fb0"/><line x1="746" y1="170" x2="922" y2="170" stroke="#2f6fb0" stroke-width="5" stroke-linecap="round"/><polygon points="930.0,170.0 916.5,176.5 916.5,163.5" fill="#2f6fb0"/><path d="M656 344 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2"/><path d="M700 344 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2"/><path d="M744 344 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2"/><path d="M788 344 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2"/><path d="M832 344 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2"/><path d="M876 344 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2"/><path d="M920 344 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2"/><rect x="682.9" y="100.0" width="234.2" height="30.0" rx="15.0" fill="#fff" fill-opacity="0.94"/><text x="800.0" y="122.0" font-size="17" text-anchor="middle" fill="#1c1c1a" font-weight="600">the surface slows the wind</text><circle cx="32" cy="38" r="15" fill="#1c1c1a" stroke="#fff" stroke-width="2.5"/><text x="32.0" y="43.4" font-size="17.25" text-anchor="middle" fill="#fff" font-weight="700">1</text><text x="58.0" y="45.0" font-size="21" text-anchor="start" fill="#1c1c1a" font-weight="700">Mountain torque</text><text x="160.0" y="388.0" font-size="19" text-anchor="middle" fill="#fff" font-weight="600">pressure on slopes</text><circle cx="352" cy="38" r="15" fill="#1c1c1a" stroke="#fff" stroke-width="2.5"/><text x="352.0" y="43.4" font-size="17.25" text-anchor="middle" fill="#fff" font-weight="700">2</text><text x="378.0" y="45.0" font-size="21" text-anchor="start" fill="#1c1c1a" font-weight="700">Parameterized drag</text><text x="480.0" y="388.0" font-size="19" text-anchor="middle" fill="#fff" font-weight="600">hills below the grid</text><line x1="320" y1="0" x2="320" y2="430" stroke="#fff" stroke-width="6"/><circle cx="672" cy="38" r="15" fill="#1c1c1a" stroke="#fff" stroke-width="2.5"/><text x="672.0" y="43.4" font-size="17.25" text-anchor="middle" fill="#fff" font-weight="700">3</text><text x="698.0" y="45.0" font-size="21" text-anchor="start" fill="#1c1c1a" font-weight="700">Friction</text><text x="800.0" y="388.0" font-size="19" text-anchor="middle" fill="#fff" font-weight="600">all surfaces</text><line x1="640" y1="0" x2="640" y2="430" stroke="#fff" stroke-width="6"/></g></svg><svg viewBox="640 0 320 430" class="art" aria-hidden="true"><defs><linearGradient id="mb-sky-n2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9c4de"/><stop offset="1" stop-color="#eaf2f9"/></linearGradient><clipPath id="mb-clip-n2"><rect width="960" height="430" rx="14"/></clipPath></defs><g clip-path="url(#mb-clip-n2)"><rect width="960" height="330" fill="url(#mb-sky-n2)"/><rect y="330" width="640" height="100" fill="#7fa86b"/><rect x="640" y="330" width="320" height="100" fill="#5f8fa8"/><path d="M70 330 L160 150 L160 330 Z" fill="#a19a8e"/><path d="M160 150 L250 330 L160 330 Z" fill="#8b8478"/><circle cx="48" cy="216" r="26" fill="#c8611f" stroke="#fff" stroke-width="3"/><text x="48.0" y="226.0" font-size="28" text-anchor="middle" fill="#fff" font-weight="700">H</text><circle cx="272" cy="216" r="26" fill="#2f6fb0" stroke="#fff" stroke-width="3"/><text x="272.0" y="226.0" font-size="28" text-anchor="middle" fill="#fff" font-weight="700">L</text><line x1="60" y1="276" x2="88" y2="276" stroke="#c8611f" stroke-width="7" stroke-linecap="round"/><polygon points="99.2,276.0 80.3,285.1 80.3,266.9" fill="#c8611f"/><line x1="248" y1="276" x2="230" y2="276" stroke="#2f6fb0" stroke-width="4" stroke-linecap="round"/><polygon points="223.6,276.0 234.4,270.8 234.4,281.2" fill="#2f6fb0"/><rect x="51.1" y="100.0" width="217.8" height="30.0" rx="15.0" fill="#fff" fill-opacity="0.94"/><text x="160.0" y="122.0" font-size="17" text-anchor="middle" fill="#1c1c1a" font-weight="600">the air pushes the range</text><path d="M372 330 q18 -52 36 0 q18 -52 36 0 q18 -52 36 0 q18 -52 36 0 q18 -52 36 0 q18 -52 36 0 Z" fill="#8b8478"/><path d="M440.0 296.0 Q444.4 281.7 433.3 271.7 Q422.3 261.6 426.7 247.3 Q431.0 233.1 420.0 223.0 Q409.0 212.9 413.3 198.7 Q417.7 184.4 406.7 174.3 Q395.6 164.3 400.0 150.0" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><path d="M480.0 296.0 Q484.4 281.7 473.3 271.7 Q462.3 261.6 466.7 247.3 Q471.0 233.1 460.0 223.0 Q449.0 212.9 453.3 198.7 Q457.7 184.4 446.7 174.3 Q435.6 164.3 440.0 150.0" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><path d="M520.0 296.0 Q524.4 281.7 513.3 271.7 Q502.3 261.6 506.7 247.3 Q511.0 233.1 500.0 223.0 Q489.0 212.9 493.3 198.7 Q497.7 184.4 486.7 174.3 Q475.6 164.3 480.0 150.0" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><path d="M560.0 296.0 Q564.4 281.7 553.3 271.7 Q542.3 261.6 546.7 247.3 Q551.0 233.1 540.0 223.0 Q529.0 212.9 533.3 198.7 Q537.7 184.4 526.7 174.3 Q515.6 164.3 520.0 150.0" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><line x1="540" y1="132" x2="440" y2="132" stroke="#1c1c1a" stroke-width="6" stroke-linecap="round"/><polygon points="430.4,132.0 446.6,124.2 446.6,139.8" fill="#1c1c1a"/><rect x="358.8" y="80.0" width="242.3" height="30.0" rx="15.0" fill="#fff" fill-opacity="0.94"/><text x="480.0" y="102.0" font-size="17" text-anchor="middle" fill="#1c1c1a" font-weight="600">breaking waves slow the air</text><line x1="690" y1="306" x2="730" y2="306" stroke="#2f6fb0" stroke-width="5" stroke-linecap="round"/><polygon points="738.0,306.0 724.5,312.5 724.5,299.5" fill="#2f6fb0"/><line x1="704" y1="272" x2="778" y2="272" stroke="#2f6fb0" stroke-width="5" stroke-linecap="round"/><polygon points="786.0,272.0 772.5,278.5 772.5,265.5" fill="#2f6fb0"/><line x1="718" y1="238" x2="826" y2="238" stroke="#2f6fb0" stroke-width="5" stroke-linecap="round"/><polygon points="834.0,238.0 820.5,244.5 820.5,231.5" fill="#2f6fb0"/><line x1="732" y1="204" x2="874" y2="204" stroke="#2f6fb0" stroke-width="5" stroke-linecap="round"/><polygon points="882.0,204.0 868.5,210.5 868.5,197.5" fill="#2f6fb0"/><line x1="746" y1="170" x2="922" y2="170" stroke="#2f6fb0" stroke-width="5" stroke-linecap="round"/><polygon points="930.0,170.0 916.5,176.5 916.5,163.5" fill="#2f6fb0"/><path d="M656 344 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2"/><path d="M700 344 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2"/><path d="M744 344 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2"/><path d="M788 344 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2"/><path d="M832 344 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2"/><path d="M876 344 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2"/><path d="M920 344 q9 -7 18 0" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="2"/><rect x="682.9" y="100.0" width="234.2" height="30.0" rx="15.0" fill="#fff" fill-opacity="0.94"/><text x="800.0" y="122.0" font-size="17" text-anchor="middle" fill="#1c1c1a" font-weight="600">the surface slows the wind</text><circle cx="32" cy="38" r="15" fill="#1c1c1a" stroke="#fff" stroke-width="2.5"/><text x="32.0" y="43.4" font-size="17.25" text-anchor="middle" fill="#fff" font-weight="700">1</text><text x="58.0" y="45.0" font-size="21" text-anchor="start" fill="#1c1c1a" font-weight="700">Mountain torque</text><text x="160.0" y="388.0" font-size="19" text-anchor="middle" fill="#fff" font-weight="600">pressure on slopes</text><circle cx="352" cy="38" r="15" fill="#1c1c1a" stroke="#fff" stroke-width="2.5"/><text x="352.0" y="43.4" font-size="17.25" text-anchor="middle" fill="#fff" font-weight="700">2</text><text x="378.0" y="45.0" font-size="21" text-anchor="start" fill="#1c1c1a" font-weight="700">Parameterized drag</text><text x="480.0" y="388.0" font-size="19" text-anchor="middle" fill="#fff" font-weight="600">hills below the grid</text><line x1="320" y1="0" x2="320" y2="430" stroke="#fff" stroke-width="6"/><circle cx="672" cy="38" r="15" fill="#1c1c1a" stroke="#fff" stroke-width="2.5"/><text x="672.0" y="43.4" font-size="17.25" text-anchor="middle" fill="#fff" font-weight="700">3</text><text x="698.0" y="45.0" font-size="21" text-anchor="start" fill="#1c1c1a" font-weight="700">Friction</text><text x="800.0" y="388.0" font-size="19" text-anchor="middle" fill="#fff" font-weight="600">all surfaces</text><line x1="640" y1="0" x2="640" y2="430" stroke="#fff" stroke-width="6"/></g></svg></div>
+  <figcaption>A model's three torques, each drawn slowing a westerly wind. The first can also push the other way.</figcaption></figure>
+<figure id="fig1"><a href="/studies/momentum-budget/winter.webp" class="zoom"><img src="/studies/momentum-budget/winter.webp" width="1612" height="676" alt="Daily change of global angular momentum, the sum of the three torques, and the mountain torque alone, November 2024 to March 2025" loading="lazy" decoding="async"></a>
+<figcaption><b>Figure 1.</b> The global budget in ERA5, day by day through one winter. The three torques follow the observed change (correlation 0.98) but run below it, a gap taken up <a href='#reanalysis'>under reanalysis</a>.</figcaption></figure>
+
+  <h2>The terms, one at a time</h2>
+  <h3>Friction</h3>
+  <p>Turbulence carries slow air up from the surface and fast air down. The stress grows with the wind near the ground and opposes it, so
+  this is a drag in the plain sense: at 30–60°N its correlation with the belt's wind on the same day is −0.68.
+  Easterly trade winds are slowed too, which <i>adds</i> westerly momentum.</p>
+  <p><b>Part of it is mountains.</b> Terrain under 5 km across stirs up turbulence and slows the lowest few hundred metres of air. This turbulent orographic form
+  drag has a scheme of its own (Beljaars et al., 2004) and is neither wave drag nor blocking. ERA5 adds it to its
+  <a href="https://codes.ecmwf.int/grib/param-db/180">turbulent stress</a> without saying how much it is. At 30–60°N it comes to 34% of the "friction"
+  (<a href="#parts">below</a>).</p>
+
+  <h3>Mountain torque</h3>
+  <p>Where pressure is higher on one side of a range than on the other, the air pushes the range, and the range pushes back:</p>
+  $$T_{\text{mountain}}=-a^2\!\iint p_s\,\frac{\partial h}{\partial\lambda}\cos\varphi\;d\lambda\,d\varphi$$
+  <p>Here $p_s$ is surface pressure and $h$ the height of the ground. The wind does not appear. A high parked east of the Rockies speeds the air up
+  whatever the wind over the peaks is doing. At 30–60°N the torque's correlation with the belt's wind is −0.07, and it adds westerly
+  momentum on 21% of days, where friction does on fewer than 1%. It is also the busiest term, with a day-to-day spread of 20 Hadley
+  against 10 for friction and 2 for the parameterized drag.</p>
+  <p>It is not just mass being moved around. Moving air changes how $M$ is divided, but this torque changes $M$ itself.</p>
+
+  <h3>Parameterized drag: waves and blocking</h3>
+  <p>Hills smaller than the grid launch waves that carry momentum up until they break, and they block air near the ground.
+  A model cannot see them, so a scheme estimates their pull from the wind, the stability and the roughness of the terrain (Lott and
+  Miller, 1997). It depends on the wind and mostly opposes it (−0.33 at 30–60°N). In ERA5 it covers hills from
+  <a href="https://codes.ecmwf.int/grib/param-db/195">5 km up to the grid</a>.</p>
+  <p><b>This is not all of the gravity-wave drag.</b> The hills a grid does see launch waves too, and the drag of those is in the mountain
+  torque. The parameterized value is what one grid leaves over. A finer model has less of it, which does not mean less wave drag. It also counts blocked air,
+  which is not wave drag at all.</p>
+<figure id="fig2"><a href="/studies/momentum-budget/drag_or_not.webp" class="zoom"><img src="/studies/momentum-budget/drag_or_not.webp" width="1612" height="702" alt="Correlation of each torque with the wind of its own latitude belt, and the share of days on which it adds westerly momentum" loading="lazy" decoding="async"></a>
+<figcaption><b>Figure 2.</b> Each torque against the wind momentum of its own belt, 1979–2025, with 95% intervals. Friction opposes the wind; the mountain torque barely depends on it.</figcaption></figure>
+
+  <h3>Where the air gains and where it loses</h3>
+  <div class='tw'><table class='res'><thead><tr><th></th><th>Mountain</th><th>Friction</th><th>Parameterized</th><th>Sum</th></tr></thead>
+  <tbody><tr><th scope='row'>60–90°N</th><td>+2.9</td><td>−0.9</td><td>+0.2</td><td>+2.2</td></tr><tr><th scope='row'>30–60°N</th><td>−11.1</td><td>−24.8</td><td>−3.4</td><td>−39.3</td></tr><tr><th scope='row'>0–30°N</th><td>+6.9</td><td>+22.0</td><td>+0.4</td><td>+29.3</td></tr><tr><th scope='row'>30°S–0</th><td>+3.7</td><td>+37.4</td><td>+1.0</td><td>+42.1</td></tr><tr><th scope='row'>60–30°S</th><td>−4.7</td><td>−42.6</td><td>−1.0</td><td>−48.3</td></tr><tr><th scope='row'>90–60°S</th><td>+3.4</td><td>−0.7</td><td>0.0</td><td>+2.7</td></tr><tr class='diff'><th scope='row'>Globe</th><td>+1.1</td><td>−9.6</td><td>−2.8</td><td>−11.3</td></tr></tbody></table></div>
+  <p class="tcap">Mean torques in Hadley, ERA5 1991–2020, four times a day.</p>
+  <p>The trade winds pick up westerly momentum from the tropical surface. The Hadley cell and the storm tracks carry it poleward, and the midlatitude
+  westerlies give it back. Those transports are large, but they cancel over the globe, which is why the global budget is the
+  cleanest test and a regional one the hardest (Egger et al., 2007, review both).</p>
+
+  <h2>What a torque does to the air</h2>
+  <p>A torque does not go into the wind alone. The Earth's rotation turns part of the push into a drift of air
+  toward or away from the equator, which is the mass term. In ERA5, one unit of mountain torque changes the wind term by 0.66 and the mass
+  term by 0.35.</p>
+<figure id="fig3"><a href="/studies/momentum-budget/wind_and_mass.webp" class="zoom"><img src="/studies/momentum-budget/wind_and_mass.webp" width="1352" height="505" alt="Change of the wind and mass terms per unit of each torque" loading="lazy" decoding="async"></a>
+<figcaption><b>Figure 3.</b> How a unit of each torque is shared between wind and mass. The black bar is the 95% interval of the sum; the dashed line is a torque that counts at full value.</figcaption></figure>
+  <p>The mountain torque counts at full value: 1.01 (1.00 to 1.02). Friction comes in at 0.94 (0.92 to 0.96) and the parameterized drag at
+  1.40 (1.27 to 1.51). Either ERA5's drag scheme is too weak or something else rises and falls with it, as the resolved drag of short hills
+  <a href="#short">does</a>; this test cannot say which.</p>
+
+  <h2 id="resolved">Where the resolved drag went</h2>
+  <p>The equation has no term for the drag of mountains a model resolves, and it does not need one. The air touches the ground in two
+  ways only, by pressure and by friction. Take the layer of air between a mountain and some level above it, per unit width:</p>
+  $$\frac{d}{dt}\int\!\rho u\,dA=-\underbrace{\oint p_s\frac{\partial h}{\partial x}\,dx}_{\text{mountain}}-\underbrace{F_{\text{top}}}_{\text{waves leaving}}-\underbrace{\oint\tau\,dx}_{\text{friction}}$$
+  <p>In a steady flow without friction the layer does not change, so the waves hand the whole loss upward, to wherever they break (Eliassen and Palm,
+  1961). The mountain's pressure drag and the wave's momentum flux are one quantity measured at two heights. Adding them
+  counts it twice.</p>
+  <p>"Resolved drag" is used for both. For the surface, it means pressure times slope, the same product as the mountain torque (van Niekerk et al., 2016;
+  Zadra, 2022). Aloft, it means the force where resolved waves break. That force moves momentum from one layer to another
+  and never enters the global sum. The mountain torque is the larger idea: it holds the wave drag and the blocked air, and also the highs
+  and lows drifting past, which are no drag at all.</p>
+
+  <h2>How a model splits the mountains</h2>
+  <p>As a grid is refined, hills move from the drag scheme to the mountain torque. If both are right, their sum stays put.</p>
+<figure id="fig4"><a href="/studies/momentum-budget/hand_over.webp" class="zoom"><img src="/studies/momentum-budget/hand_over.webp" width="1352" height="702" alt="Share of the total mountain wave drag resolved at grid spacings from 25 to 2.5 km, and the share that still reaches 10 km" loading="lazy" decoding="async"></a>
+<figcaption><b>Figure 4.</b> Who carries the wave drag, by grid spacing, for idealized terrain cut at four grid lengths. Markers: how much of the resolved part still reaches 10 km with each time-step weighting (see <a href='#numerics'>below</a>).</figcaption></figure>
+  <p>In practice it does not. In one model the drag scheme gave up a lot between 130 and 25 km grids, and the resolved torque at 20–50°N
+  hardly grew to replace it (van Niekerk et al., 2016). In most of the eleven models of the COORDE comparison the two parts together
+  came to too little wave drag at coarse resolution, by up to half (van Niekerk et al., 2020). Two details matter:</p>
+  <ul>
+    <li><b>The terrain is smoothed first.</b> A model's hills stop well short of its grid. Until 2019 the Canadian GEM model's filter
+    weakened terrain up to 20 grid lengths across; it now cuts off at 3 in the global model and 5 in the regional ones (McTaggart-Cowan et
+    al., 2019; Zadra, 2022). The drag scheme has to start where the filter stops, not at the grid length.</li>
+    <li><b>Too little smoothing also hurts.</b> Hills near the grid length are seen but badly handled. In GEM they warmed valleys that should have stayed cold,
+    and the errors went away with terrain cut at 7 to 8 grid lengths (Zadra, 2022).</li>
+  </ul>
+
+  <h3 id="short">The resolved part in ERA5</h3>
+  <p>ERA5's own pressure shows the resolved part at work. The mountain torque can be split exactly by the east–west wavelength of the terrain it acts on. The
+  part from terrain under 500 km swings by 2.3 Hadley from day to day, about as much as the whole drag scheme (2.4), and the two move together
+  (correlation 0.62). Added up they swing by 4.2. The parameterized value alone shows little more than half of that.</p>
+<figure id="fig5"><a href="/studies/momentum-budget/resolved_drag.webp" class="zoom"><img src="/studies/momentum-budget/resolved_drag.webp" width="1352" height="728" alt="Correlation of ERA5's mountain torque at 30 to 60 degrees north with its parameterized drag and with the wind, by the wavelength of the terrain" loading="lazy" decoding="async"></a>
+<figcaption><b>Figure 5.</b> ERA5's mountain torque at 30–60°N, split by the east–west wavelength of the terrain. Over short terrain it follows the drag scheme and opposes the wind; over long terrain both links are weak. Bars: 95% intervals; the season is taken out.</figcaption></figure>
+  <p>At 30–60°N this short part opposes the belt's wind as much as the scheme does (−0.35 and −0.33). The whole mountain torque hardly
+  does (−0.10), because the long waves, highs and lows beside the great ranges, drown it out.</p>
+  <p>Only a small part of it goes up as waves, as the next section shows. No average is given, because the terrain leaves its own imprint
+  on surface pressure, and two ways of removing it give −2.9 and +3.3 Hadley.</p>
+
+  <h2 id="parts">The drag, part by part</h2>
+  <p>Models slow the air in five ways, and only two of them are gravity waves:</p>
+  <ul>
+    <li><b>Surface roughness.</b> Turbulence over grass, trees, buildings and sea waves. It acts on the lowest air and is part of the turbulent stress.</li>
+    <li><b>Turbulent orographic form drag</b> (TOFD). Turbulence over terrain under about 5 km across, spread over the lowest few hundred metres. It is a mountain
+    drag, but ERA5 and the IFS add it to the turbulent stress, so budgets file it under friction. Not every model has such a scheme: Canada's GDPS
+    raises the roughness length of the ground instead (van Niekerk et al., 2020), so there it is part of the roughness.</li>
+    <li><b>Blocking.</b> Air too slow or too stable to climb a hill goes round it and drags on its sides. Under the grid it belongs to the drag scheme; over hills the
+    grid sees it is in the mountain torque.</li>
+    <li><b>Mountain gravity waves.</b> Air that does climb launches waves, which slow the wind where they break. They are divided at the grid in the same way.</li>
+    <li><b>Other gravity waves,</b> from storms and fronts. The IFS launches them near 450 hPa, equally in all directions (ECMWF, 2016). They move momentum from one
+    layer to another, so they shape the stratosphere but put no torque on the atmosphere as a whole.</li>
+  </ul>
+  <p>ERA5 archives one number for the first two, one for the parts of the next two its grid cannot see, and none for the waves it resolves. Its winds and the terrain
+  its schemes use are enough to take them apart:</p>
+  <div class='tw'><table class='res'><thead><tr><th>What slows the air</th><th>Hills</th><th>30–60°N</th><th>30–60°S</th><th>Globe</th></tr></thead>
+  <tbody><tr><th scope='row'>Surface roughness</th><td>none</td><td>−16.6</td><td>−40.0</td><td>+1.1</td></tr><tr><th scope='row'>Turbulent orographic form drag</th><td>under 5 km</td><td>−8.4</td><td>−2.5</td><td>−10.8</td></tr><tr><th scope='row'>Blocked air</th><td>5 to 31 km</td><td>−2.5</td><td>−0.7</td><td>−2.1</td></tr><tr><th scope='row'>Waves under the grid</th><td>5 to 31 km</td><td>−0.8</td><td>−0.3</td><td>−0.5</td></tr><tr><th scope='row'>Waves the grid resolves</th><td>larger</td><td>−0.2 to −0.6</td><td>−0.2 to −0.3</td><td>−0.6 to −1.2</td></tr></tbody></table></div>
+  <p class="tcap">Mean torques in Hadley, ERA5 1991–2020, 378 days. The first two rows add up to friction, the next two to the parameterized drag. The last is already inside the mountain torque.</p>
+<figure id="fig6"><a href="/studies/momentum-budget/drag_parts.webp" class="zoom"><img src="/studies/momentum-budget/drag_parts.webp" width="1612" height="676" alt="Mean torque on the air of surface roughness, turbulent orographic form drag, blocked air, unresolved waves and resolved waves, 30 to 60 degrees north and south" loading="lazy" decoding="async"></a>
+<figcaption><b>Figure 6.</b> ERA5's drag on the westerlies by what makes it, 1991–2020. The resolved waves are the high estimate of the table. Lines: 95% intervals.</figcaption></figure>
+  <ul>
+    <li><b>Turbulent orographic form drag is the largest mountain drag here.</b> It takes −8.4 Hadley from the air at 30–60°N, 2.5 times as much as the
+    whole drag scheme. It depends on the wind alone and not on stability. The
+    <a href="/aam.html#drag">newest IFS forecast</a> is split the same way twice a day.</li>
+    <li><b>Over the globe it is about as large as all the friction</b> (−10.8 against −9.8). Roughness slows the westerlies and the easterly
+    trades alike, and the two nearly cancel: its global mean cannot be told from zero (−0.3 to +2.4).</li>
+    <li><b>The drag scheme is mostly blocking.</b> Waves make up about 24% of it at 30–60°N (21 to 27%), by a fit. The two halves cannot be separated inside the
+    model itself (Sandu et al., 2016), so this is an estimate.</li>
+    <li><b>The resolved waves are a small term.</b> They carry between −0.2 and −0.6 Hadley up past 500 hPa at 30–60°N. The low figure counts only what
+    stands still for a day and exceeds the flux away from mountains; the high one counts every wave under 1,000 km near mountains.</li>
+    <li><b>ERA5 misses part of them.</b> By the high count the IFS, on its 9 km grid, carries 2.0 times as much at 30–60°N (1.9 to 2.0; day 2 of
+    28 forecasts, October to December 2026) and the Canadian GDPS, on 15 km, 1.3 times (1.2 to 1.4; 18 of them). In the
+    stratosphere over the southern Andes in August 2019, a 1.4 km model carried at least 2 to 2.5 times as much
+    (Gupta et al., 2024).</li>
+  </ul>
+  <p>Little of the mountain torque over short hills goes up as waves. At 30–60°N it swings by 1.1 Hadley from day to day, and the waves near
+  mountains by 0.2 at 500 hPa. The rest acts lower down: blocked air, waves that break below that level, and small pressure systems, which this
+  method cannot tell apart. The waves aloft do follow the wave half of the scheme (correlation 0.64) better than its blocking
+  (0.44).</p>
+<figure id="fig7"><a href="/studies/momentum-budget/drag_by_latitude.webp" class="zoom"><img src="/studies/momentum-budget/drag_by_latitude.webp" width="1352" height="754" alt="Mean torque of surface roughness, turbulent orographic form drag, parameterized drag and resolved waves by latitude" loading="lazy" decoding="async"></a>
+<figcaption><b>Figure 7.</b> The same torques by latitude. Below zero they slow a westerly wind. Roughness turns positive in the tropics, where it slows the easterly trades.</figcaption></figure>
+
+  <h2 id="numerics">What a model's arithmetic adds</h2>
+  <p>A model has one term that nature does not, $T_{\text{num}}$: the momentum its arithmetic gains or loses. Some of that shows up as a
+  budget that does not close. Some of it hides inside the mountain torque.</p>
+
+  <h3>Why 0.6 and 0.4</h3>
+  <p>GEM, the IFS and many other models follow each parcel of air back along its path and average the forces at the two ends
+  of the step:</p>
+  $$\frac{\psi-\psi_{\text{dep}}}{\Delta t}=\tfrac{1+\varepsilon}{2}\,G+\tfrac{1-\varepsilon}{2}\,G_{\text{dep}}$$
+  <p>Equal weights ($\varepsilon=0$) are the most accurate. But with long steps they resonate with mountains and fill the flow with noise (Rivest et al.,
+  1994). Leaning toward the new time cures it. A published GEM configuration uses $\varepsilon=0.2$, or 0.6 to 0.4 (Husain
+  et al., 2019). The IFS documentation (ECMWF, 2026) describes a different cure: the terrain is taken out of what is carried along the path and averaged on
+  the grid (Ritchie and Tanguay, 1996).</p>
+  <p>The lean has a price. A mountain wave stands still over the ground, but the air blowing through it feels it rise and fall, $kU$ radians a
+  second for a hill of wavenumber $k$. Uneven weights damp anything that oscillates along the path, at a rate of about
+  $\tfrac12\varepsilon\,(kU)^2\Delta t$. The scheme cannot tell a wave standing over a mountain from noise.</p>
+
+  <h3>A drag that shows up in the pressure</h3>
+  <p>Hills too short to launch waves should exert no net drag. Pressure dips over the crest, evenly on both sides, and the pushes cancel. Damping
+  drags the pattern downwind. Pressure ends up higher on the upwind slope and lower in the lee, as in a real mountain wave.</p>
+<figure id="fig8"><a href="/studies/momentum-budget/hill_pressure.webp" class="zoom"><img src="/studies/momentum-budget/hill_pressure.webp" width="1352" height="858" alt="Surface pressure across a short hill with equal weights and with 0.6 and 0.4 weights" loading="lazy" decoding="async"></a>
+<figcaption><b>Figure 8.</b> Surface pressure over a hill too short to launch waves, 3 km from trough to trough, with a 50-second step. Run over 20 m of relief and scaled to 300 m.</figcaption></figure>
+  <p>This was run in a two-dimensional model written for the purpose, with levels that follow the terrain. The false drag grows with how far the air moves in
+  a step compared with the hill: 9 to 12% of a real wave's drag at a twelfth of the hill's length, 21 to 26% at a sixth
+  and 78 to 87% at a third. With equal weights it was never above 1%. The IFS-style terrain treatment does not remove it; what makes the
+  drag is the uneven weighting.</p>
+<figure id="fig9"><a href="/studies/momentum-budget/false_drag.webp" class="zoom"><img src="/studies/momentum-budget/false_drag.webp" width="1352" height="728" alt="False drag as a percentage of a true wave drag against the phase turned per time step" loading="lazy" decoding="async"></a>
+<figcaption><b>Figure 9.</b> The drag of hills that should have none. Lines: theory. Markers: the model. A value of 1 on the axis means the air crosses a sixth of the hill's length in a step.</figcaption></figure>
+  <ul>
+    <li><b>It looks like weather.</b> For 300 m of relief in a 10 m/s wind the difference between the slopes is about 0.1 hPa. It grows with wind and height,
+    to about 1 hPa for 1,000 m of relief at 30 m/s.</li>
+    <li><b>The budget does not notice.</b> It closed to within 1% of a wave drag in every short-hill run, because the force is real as far as the model is concerned.</li>
+    <li><b>Interpolation does a little of the same.</b> Finding the wind at the point a parcel came from smooths the pattern too. With 8 grid points to a hill
+    instead of 16, even equal weights left 2 to 4%.</li>
+    <li><b>Smoother levels do not help.</b> Letting the terrain-following levels flatten faster with height, as newer coordinates do (Husain et
+    al., 2020), left it at 21%. The damping acts along the air's path, whatever shape the levels have.</li>
+    <li><b>Which hills?</b> Waves need a hill longer than $2\pi U/N$, about 6 km in a 10 m/s wind and 19 km at 30 m/s. Shorter hills are
+    resolved only by kilometre-scale models. Hills broad enough for the Earth's rotation to matter, near 1,000 km, also have no wave
+    drag; there the false part was 2 to 5% with a one-hour step and is about 1% or less, by theory, with a 15-minute one.</li>
+  </ul>
+
+  <h3>The wind it takes</h3>
+  <p>No wave carries this loss away, so the lowest air pays for it. Over 200 m of relief the runs start from a steady flow that without friction should
+  last forever. With equal weights it does. With 0.6/0.4 the wind below 500 m is 25% slower in under three hours.</p>
+
+  <h3>Waves that fade on the way up</h3>
+  <p>Longer hills do launch waves, and their surface drag comes out nearly right. The trouble is aloft. A steady wave should deliver its
+  momentum unchanged until it breaks. With uneven weights it fades with height, by a factor of $e$ every</p>
+  $$H=\frac{1}{\varepsilon\,N\,k\,\Delta t}$$
+  <p>whatever the wind speed. In the runs, 0.6/0.4 weights left 20 to 36% of the momentum in the lowest 3 km, where equal weights
+  left 2 to 11%.</p>
+<figure id="fig10"><video class="film" controls loop muted playsinline preload="none" poster="/studies/momentum-budget/wave_lost.webp" width="1248" height="1248" aria-label="Animation: mountain waves growing over a ridge for four hours. With equal weights they carry momentum to the top; with 0.6 and 0.4 weights they fade on the way up"><source src="/studies/momentum-budget/wave_lost.mp4" type="video/mp4"></video>
+<figcaption><b>Figure 10 (animation).</b> Waves growing over a 100 m ridge with a 260-second step. Shading: the momentum they carry upward. The bottom panel is the share of the true drag that reaches 10 km.</figcaption></figure>
+<figure id="fig11"><a href="/studies/momentum-budget/wave_fading.webp" class="zoom"><img src="/studies/momentum-budget/wave_fading.webp" width="1612" height="780" alt="Momentum flux of a mountain wave with height for two time steps and both weightings" loading="lazy" decoding="async"></a>
+<figcaption><b>Figure 11.</b> Momentum carried up by the waves from a ridge two grid lengths (4 km) in half-width. Equal weights also lose some, to interpolation.</figcaption></figure>
+  <p>The global total does not change, but the drag lands too low: too much on the low-level wind and too little on the jet and the stratosphere. By linear
+  theory a 25 km grid with 0.6/0.4 weights loses 48% of its resolved wave drag before 10 km, and a 2.5 km grid 21% (Figure 4). Finer models take shorter steps, so the
+  error does not vanish. It moves to the hills that have just been resolved.</p>
+
+  <h3>Momentum lost outright</h3>
+  <p>Interpolating to the point a parcel came from does not conserve momentum. This part does show up as a gap. Over hills two
+  grid lengths in half-width the runs lost up to 15% of the drag or gained up to 8%; at four grid lengths the error
+  was 3% or less. Dynamical cores differ widely. In one climate model the false sink acted at nearly every latitude until it
+  was corrected (Toniazzo et al., 2020). In another comparison one core's false torques were as large as the physical ones and
+  another's a thousand times smaller (<a href="https://ui.adsabs.harvard.edu/abs/2013AGUFM.A33B0213L">Lauritzen et al., 2013</a>).</p>
+
+  <h3 id="globe">A simple global model on the real Earth</h3>
+  <p>The hills above are two-dimensional and small. To see what the weights do to a whole atmosphere, the same time stepping was put in a
+  global model written for this study. Its physics is idealized. Its mountains and its starting weather are real.</p>
+  <ul>
+    <li><b>What it solves.</b> The dry, hydrostatic equations on the rotating globe, on a 62 km grid with 30 levels that follow the terrain.</li>
+    <li><b>How it steps.</b> Semi-implicit and semi-Lagrangian, 20 minutes at a time, with cubic interpolation and nothing added to conserve momentum.</li>
+    <li><b>What it includes.</b> The Earth's terrain, friction in the lowest 30% of the air, light ∇⁴ diffusion, and a damping layer at the top.</li>
+    <li><b>What it leaves out.</b> Moisture, heating and any parameterized mountain drag. Its only torques are friction and the mountain torque it resolves.</li>
+  </ul>
+  <p><b>The experiment.</b> Each run starts from an IFS analysis and shares its first six hours with its twin. Then one continues with equal weights and the other with
+  0.6/0.4, for five days. Nothing else differs. This was done from ten dates: 8, 18 and 29 October; 11, 20 and 25 November; 4, 11, 19 and 27 December 2026. The first day is a fair forecast: from
+  25 November, 500 hPa heights end 29 to 31 m off, where assuming no change is off by 71 m.</p>
+<figure id="fig12"><video class="film" controls loop muted playsinline preload="none" poster="/studies/momentum-budget/globe.webp" width="1248" height="1536" aria-label="Animation: five days of simulated wind over the Earth, what 0.6 and 0.4 weights changed in it, and the westerly momentum they cost"><source src="/studies/momentum-budget/globe.mp4" type="video/mp4"></video>
+<figcaption><b>Figure 12 (animation).</b> Five simulated days from 25 November. Middle: wind from the west with 0.6/0.4 weights minus equal weights; brown is less, blue more. Bottom: the atmosphere's westerly momentum against the equal-weights run. A Hadley-day is a torque of one Hadley for a day. Black outline: ground above 1,500 m.</figcaption></figure>
+  <h4>Nearly the same mountain torque, less momentum</h4>
+  <p>Latitude by latitude the two runs feel nearly the same mountain torque. Averaged over the globe and the five days it differs by −0.36 Hadley
+  (95% interval −0.76 to +0.04), where the torque itself ran from −16 to +21 between dates. Friction differs by +0.13 (+0.08 to +0.19).</p>
+<figure id="fig13"><a href="/studies/momentum-budget/zonal_torque.webp" class="zoom"><img src="/studies/momentum-budget/zonal_torque.webp" width="1482" height="1092" alt="Mountain torque by latitude with each weighting, nearly identical, and the change in momentum by latitude that uneven weights cause" loading="lazy" decoding="async"></a>
+<figcaption><b>Figure 13.</b> Top: five-day mean mountain torque by latitude in the global runs, averaged over the ten start dates. Bottom: how much more or less angular momentum each latitude holds on the last day with 0.6/0.4 weights. Dots: the dates agree (paired t test, false discovery rate 5%).</figcaption></figure>
+  <p>The momentum does not stay the same. Averaged over the last day and the ten dates, the 0.6/0.4 runs hold 3.1 Hadley-days less than their twins
+  (1.7 to 4.5). Nine fell behind; the one from 19 December ended ahead. By latitude, the losses near 28 to 40°N and 52°S and the gain within 12° of the equator are
+  significant.</p>
+<figure id="fig14"><a href="/studies/momentum-budget/missing_momentum.webp" class="zoom"><img src="/studies/momentum-budget/missing_momentum.webp" width="1482" height="1092" alt="The momentum missing from the 0.6 and 0.4 runs over five days, split into arithmetic, mountain torque and friction" loading="lazy" decoding="async"></a>
+<figcaption><b>Figure 14.</b> How far the 0.6/0.4 runs fall behind their twins, and what each part adds. Thin lines: each start date. Thick: their mean. Diffusion's share is too small to show.</figcaption></figure>
+  <p><b>The part every date agrees on is lost in the arithmetic.</b> It makes up −2.1 Hadley-days of the gap (−2.4 to −1.9), a loss that no torque
+  accounts for. The scheme removes 2.9 Hadley with 0.6/0.4 weights and 2.4 with equal weights. So most of the leak is there whatever the
+  weights, because a semi-Lagrangian scheme like this one does not conserve momentum, and leaning them adds about 21%.</p>
+  <p><b>The mountain torque may add to it, but these runs cannot settle it.</b> A small difference in torque adds up over five days, to −1.4 Hadley-days on average. It
+  varies widely from date to date and could be zero (−3.0 to +0.1); on two dates it had the opposite sign. Friction gives back +0.4 (+0.2 to +0.6).</p>
+  <p>Over the short hills the false drag sat inside the mountain torque and the budget closed. A 62 km grid holds none of
+  those hills, and here part of the loss shows up as a budget that does not close.</p>
+  <p><b>What it cannot show.</b> Without heating the winds run down, and friction takes 47 Hadley. Only the difference between twins has a meaning. It shows
+  what this kind of time stepping can do, not how large the error is in GEM, the IFS or any other forecast model.</p>
+
+  <h3>Horizontal diffusion</h3>
+  <p>Models smooth the wind sideways to keep noise from piling up at the grid scale. That takes momentum in two ways.</p>
+  <p><b>Over hills it works like uneven weights.</b> It damps the air's swing as it crosses a hill, so the pressure leans and the loss is
+  again booked as mountain torque. The type matters. With 8 grid points to a hill, ∇² diffusion added 5% of a wave drag and ∇⁴ only
+  0.3%, though both damp the smallest wave equally fast. The 0.6/0.4 weights added 12%.</p>
+<figure id="fig15"><a href="/studies/momentum-budget/smoothing.webp" class="zoom"><img src="/studies/momentum-budget/smoothing.webp" width="1352" height="728" alt="False drag against the number of grid points per hill for uneven weights, two kinds of horizontal diffusion and interpolation alone" loading="lazy" decoding="async"></a>
+<figcaption><b>Figure 15.</b> The drag of hills that should have none, by how well the grid resolves them. Lines: theory. Markers: the model. The air crosses 0.65 of a grid length in a step; the diffusion damps the smallest wave in six steps.</figcaption></figure>
+  <p><b>It also pushes on the air directly.</b> Smoothing the wind is not the same as exchanging angular momentum, and leaves a false torque
+  unless the stress is built symmetrically (Becker, 2001). On ERA5's winds, ∇⁴ diffusion at the strength the IFS documentation gives for
+  this kind of grid comes to +0.07 to +0.12 Hadley on average, and ∇² to +0.3 to +0.7. Next to a gap of −11.3 Hadley that is small. Nearly
+  all of the ∇⁴ part comes from smoothing along levels that follow the terrain: over flat ground it vanishes.</p>
+
+  <h3>Other diffusion and the model top</h3>
+  <ul>
+    <li><b>Vertical diffusion</b> is safe when written as a flux. It moves momentum between layers, and whatever reaches the ground is counted as friction.</li>
+    <li><b>Too much of any diffusion</b> weakens the eddies that feed the westerlies. The budget can close around the wrong circulation.</li>
+    <li><b>The top.</b> A sponge that pulls the mean wind toward zero is a torque with nothing pushing back, and so is wave drag allowed to leave through the lid
+    (Shaw and Shepherd, 2007).</li>
+  </ul>
+
+  <h2 id="reanalysis">A reanalysis is not a closed system</h2>
+  <p>ERA5's torques follow the daily changes closely, with a spread of 6 Hadley in what is left. On average they fall short. Over 1991–2020 they sum to
+  −11.3 Hadley, enough to drain all of the atmosphere's westerly momentum in about five months, yet the air kept its speed. The observations supply the rest. Every
+  12 hours the analysis nudges the model back toward what was measured, and in ERA5 those corrections added
+  <a href="/torque-enso.html">about 8 Hadley</a> in 2025–26. So the model behind ERA5 slows the air too much, and the mean gap measures that along with
+  missing drag, sampling and numerics. It is not a measure of any one of them.</p>
+
+  <h2>Pitfalls</h2>
+  <ul>
+    <li><b>Closing the budget and stopping there.</b> A false pressure drag closes it perfectly.</li>
+    <li><b>Taking the parameterized value for all the gravity-wave drag.</b> The resolved waves are in the mountain torque. Compare two models, or a model and a
+    reanalysis, on the sum of the two and never on one of them.</li>
+    <li><b>Taking "friction" for surface roughness.</b> In ERA5 and the IFS it includes turbulent orographic form drag; in the GDPS that drag is inside the
+    roughness. Compare two models on all their friction together.</li>
+    <li><b>Reading the gap as missing gravity-wave drag.</b> It also holds the numerics, the analysis corrections and the sampling.</li>
+    <li><b>Counting the resolved drag twice.</b> Surface torques, or wave fluxes aloft, but not both.</li>
+    <li><b>Using another model's terrain.</b> Surface pressure belongs to the hills it was computed on. Putting the IFS's pressure on ERA5's terrain
+    shifted its <a href="/guides/aam.html#terrain">mean mountain torque by 7 Hadley</a>.</li>
+    <li><b>Coarsening the fields first.</b> ERA5's mean mountain torque is +1.1 Hadley at 0.25°, −26 at 1° and −33 at 2.5°. Day-to-day
+    changes survive (correlation 0.997 at 1°), so trust the anomalies and not the mean.</li>
+    <li><b>Sampling once or twice a day.</b> The daily pressure tide pushes on mountains too. ERA5's mean at 00, 06, 12 and 18 UTC is −1.3, +1.0, +5.0, −0.5 Hadley.</li>
+    <li><b>Drawing a box.</b> Pressure times slope and height times pressure gradient agree only around a full latitude circle. Cut out one range and they
+    differ by what happens at its edges, and momentum also flows through the sides.</li>
+    <li><b>Missing output.</b> Many archives omit the parameterized drag, and their gap has it built in. Another model's value fills it only if the grids match.</li>
+    <li><b>Mass that drifts.</b> The mass term is large, so a small leak of air looks like a torque. AI models
+    <a href="/aifs-aam-budget.html">do not conserve mass</a>, and publish no torques to check.</li>
+    <li><b>Nudged runs.</b> Pulling a model toward an analysis changes its momentum without a torque, and has to be counted. Canada's GDPS has been
+    pulled toward an AI model since <a href="https://eccc-msc.github.io/open-data/en/msc-data/nwp_gdps/changelog_gdps/">26 May 2026</a>, so how
+    well its winds or its mountain torque hold up is not a test of its drag.</li>
+    <li><b>Starting the clock on day 1.</b> Some models change at once. Between 30°S and 10°N the GFS loses 3.2 ± 0.5 Hadley (95%) of mountain torque against ERA5
+    from its analysis to the mean of day 1 (39 runs, November and December 2026), and a <a href="/aam.html#drag/record">drift counted from day 1</a>
+    misses that.</li>
+  </ul>
+  <p><b>How to catch the false drag.</b> Run the same case with $\varepsilon=0.2$ and 0, or with half the time step, and compare the surface pressure
+  across the ranges. A real pressure difference stays; a numerical one shrinks. Then compare the wave flux at 3 and 10 km, which the surface
+  budget cannot see.</p>
+
+  <h2>How it was done, and its limits</h2>
+  <ul>
+    <li><b>ERA5</b> (Hersbach et al., 2020). Daily torques and angular momentum, 1979–2025, at 0.25° and four times a day. Statistics use departures from
+    each calendar day's mean, with 95% intervals from 1,000 resamples of 30-day blocks. Torques are averaged to match a centred
+    one-day change.</li>
+    <li><b>Mountain torque by wavelength.</b> ERA5 surface pressure at 12 UTC every fifth day of 1991–2020 (2,191 dates). Around a latitude circle each
+    wavelength of the terrain is pushed only by the same wavelength of the pressure, so the parts add up to the daily torque. The season is taken out first.</li>
+    <li><b>Turbulent orographic form drag.</b> Worked out from the scheme's published formula (ECMWF, 2016), ERA5's winds and its map of small-scale terrain. For February 2014 it gives
+    0.16 N/m² over land at 37°N, 0.09 at 49°N and 0.50 at 51°S, as in the model's own diagnostics (Sandu et al., 2016, their Figure 2).</li>
+    <li><b>Blocking and waves under the grid.</b> A reduced version of the scheme gives the shape of each; how strong they are is fitted to ERA5's stress, belt by belt.</li>
+    <li><b>Resolved waves.</b> The upward flux $-\overline{u'\omega'}/g$ of east–west wavelengths under 1,000 km, four times a day on 378 days (every
+    29th of 1991–2020). "Near mountains" is within a degree of rough terrain. ERA5 carries waves shorter than about 200 km poorly (Procházková et al., 2025, use the same kind of filter in the stratosphere).</li>
+    <li><b>Idealized model.</b> Two-dimensional and incompressible, 10 m/s wind, constant stability (0.01 s<sup>−1</sup>), two time levels, cubic interpolation, no moisture or friction. Rotation
+    only in the broad-hill runs.</li>
+    <li><b>Diffusion torque.</b> Worked out from ERA5 winds at 12 UTC on terrain-following levels: 37 dates in 2020 with the zonal wind alone, and
+    21 in July and August 2026 with both components, smoothed as vorticity and divergence too. The ranges are across those means.</li>
+    <li><b>Global runs.</b> Spectral (T213, 640 by 320 points), with three iterations a step. Friction slows the air at the ground over a day and ∇⁴ diffusion damps the
+    smallest wave in two hours. The first six hours use 0.6/0.4 weights in both twins. Intervals are paired t tests over the ten start dates. The momentum the
+    scheme removes is its change over the dynamical step less the mountain torque.</li>
+    <li><b>Checks.</b> With 0.6/0.4 weights its drag matches linear theory within 1% over 10 m wave-making hills. Over 400 and 600 m hills it is up to 4% above
+    an exact solution (Long, 1953). It also has an error that grows with height at first: a 100 m hill reads 3% high and a 100 m hollow 3% low. The false drag and the fading are several times
+    larger than that.</li>
+    <li><b>Terrain mix (Figure 4).</b> Linear theory for hills with equal drag in every doubling of size, cut at four grid lengths,
+    with a time step of 30 seconds per kilometre of grid.</li>
+    <li><b>Not tested.</b> The hill runs have no shear, changing winds, moisture or third dimension, the global runs have no moisture, and
+    operational models tune their weights, filters and steps. The runs show what this kind of scheme can do, not how large the error is in any forecast.</li>
+  </ul>
+  <p class="credits">Code: <a href="https://github.com/scorvec/scorvec.github.io/blob/main/scripts/aambudget/slice_model.py">the slice model</a>, <a href="https://github.com/scorvec/scorvec.github.io/blob/main/scripts/aambudget/numerics.py">the theory</a>,
+  <a href="https://github.com/scorvec/scorvec.github.io/blob/main/scripts/aambudget/numerics_runs.py">the runs</a>, <a href="https://github.com/scorvec/scorvec.github.io/blob/main/scripts/aambudget/globe_model.py">the global model</a>, <a href="https://github.com/scorvec/scorvec.github.io/blob/main/scripts/aambudget/momentum_anim.py">the animations</a>, <a href="https://github.com/scorvec/scorvec.github.io/blob/main/scripts/aambudget/diffusion_torque.py">the diffusion torque</a>, <a href="https://github.com/scorvec/scorvec.github.io/blob/main/scripts/aambudget/momentum_terms.py">the ERA5 statistics</a>, <a href="https://github.com/scorvec/scorvec.github.io/blob/main/scripts/aambudget/resolved_drag.py">the torque by wavelength</a>, <a href="https://github.com/scorvec/scorvec.github.io/blob/main/scripts/aambudget/drag_parts.py">the drag part by part</a>, <a href="https://github.com/scorvec/scorvec.github.io/blob/main/scripts/aambudget/resolved_models.py">the forecast models' waves</a>. Daily budgets and forecasts:
+  <a href="/aam.html">angular momentum page</a>. Contains modified Copernicus Climate Change Service information (2026); neither the European Commission nor ECMWF is
+  responsible for any use of it. Forecasts: ECMWF open data (CC BY 4.0) and Environment and Climate Change Canada's MSC Datamart.</p>
+
+  <h2>References</h2>
+  <ol class="refs">
+    <li>Becker, E., 2001: Symmetric stress tensor formulation of horizontal momentum diffusion in global models of atmospheric circulation. <i>J. Atmos. Sci.</i>, 58, 269–282. <a href="https://doi.org/10.1175/1520-0469(2001)058%3C0269:SSTFOH%3E2.0.CO;2">doi:10.1175/1520-0469(2001)058&lt;0269:SSTFOH&gt;2.0.CO;2</a></li>
+    <li>Beljaars, A. C. M., A. R. Brown and N. Wood, 2004: A new parametrization of turbulent orographic form drag. <i>Q. J. R. Meteorol. Soc.</i>, 130, 1327–1347. <a href="https://doi.org/10.1256/qj.03.73">doi:10.1256/qj.03.73</a></li>
+    <li>ECMWF, 2016: <i>IFS Documentation Cy41r2, Part IV: Physical processes</i>. <a href="https://doi.org/10.21957/tr5rv27xu">doi:10.21957/tr5rv27xu</a></li>
+    <li>ECMWF, 2026: <i>IFS Documentation Cy50r1, Part III: Dynamics and numerical procedures</i>.</li>
+    <li>Egger, J., K. Weickmann and K.-P. Hoinka, 2007: Angular momentum in the global atmospheric circulation. <i>Rev. Geophys.</i>, 45, RG4007. <a href="https://doi.org/10.1029/2006RG000213">doi:10.1029/2006RG000213</a></li>
+    <li>Eliassen, A., and E. Palm, 1961: On the transfer of energy in stationary mountain waves. <i>Geofys. Publ.</i>, 22(3), 1–23.</li>
+    <li>Gupta, A., and co-authors, 2024: Estimates of Southern Hemispheric gravity wave momentum fluxes across observations, reanalyses, and kilometer-scale numerical weather prediction model. <i>J. Atmos. Sci.</i>, 81, 583–604. <a href="https://doi.org/10.1175/JAS-D-23-0095.1">doi:10.1175/JAS-D-23-0095.1</a></li>
+    <li>Hersbach, H., and co-authors, 2020: The ERA5 global reanalysis. <i>Q. J. R. Meteorol. Soc.</i>, 146, 1999–2049. <a href="https://doi.org/10.1002/qj.3803">doi:10.1002/qj.3803</a></li>
+    <li>Husain, S. Z., C. Girard, A. Qaddouri and A. Plante, 2019: A new dynamical core of the Global Environmental Multiscale (GEM) model with a height-based terrain-following vertical coordinate. <i>Mon. Wea. Rev.</i>, 147, 2555–2578. <a href="https://doi.org/10.1175/MWR-D-18-0438.1">doi:10.1175/MWR-D-18-0438.1</a></li>
+    <li>Husain, S. Z., and co-authors, 2020: On the progressive attenuation of finescale orography contributions to the vertical coordinate surfaces within a terrain-following coordinate system. <i>Mon. Wea. Rev.</i>, 148, 4143–4158. <a href="https://doi.org/10.1175/MWR-D-20-0085.1">doi:10.1175/MWR-D-20-0085.1</a></li>
+    <li>Long, R. R., 1953: Some aspects of the flow of stratified fluids: I. A theoretical investigation. <i>Tellus</i>, 5, 42–58. <a href="https://doi.org/10.1111/j.2153-3490.1953.tb01035.x">doi:10.1111/j.2153-3490.1953.tb01035.x</a></li>
+    <li>Lott, F., and M. J. Miller, 1997: A new subgrid-scale orographic drag parametrization: Its formulation and testing. <i>Q. J. R. Meteorol. Soc.</i>, 123, 101–127. <a href="https://doi.org/10.1002/qj.49712353704">doi:10.1002/qj.49712353704</a></li>
+    <li>McTaggart-Cowan, R., and co-authors, 2019: Modernization of atmospheric physics parameterization in Canadian NWP. <i>J. Adv. Model. Earth Syst.</i>, 11, 3593–3635. <a href="https://doi.org/10.1029/2019MS001781">doi:10.1029/2019MS001781</a></li>
+    <li>Procházková, Z., R. Zajíček and P. Šácha, 2025: Climatology, long-term variability and trend of resolved gravity wave drag in the stratosphere revealed by ERA5. <i>Weather Clim. Dynam.</i>, 6, 927–947. <a href="https://doi.org/10.5194/wcd-6-927-2025">doi:10.5194/wcd-6-927-2025</a></li>
+    <li>Ritchie, H., and M. Tanguay, 1996: A comparison of spatially averaged Eulerian and semi-Lagrangian treatments of mountains. <i>Mon. Wea. Rev.</i>, 124, 167–181. <a href="https://doi.org/10.1175/1520-0493(1996)124%3C0167:ACOSAE%3E2.0.CO;2">doi:10.1175/1520-0493(1996)124&lt;0167:ACOSAE&gt;2.0.CO;2</a></li>
+    <li>Rivest, C., A. Staniforth and A. Robert, 1994: Spurious resonant response of semi-Lagrangian discretizations to orographic forcing: Diagnosis and solution. <i>Mon. Wea. Rev.</i>, 122, 366–376. <a href="https://doi.org/10.1175/1520-0493(1994)122%3C0366:SRROSL%3E2.0.CO;2">doi:10.1175/1520-0493(1994)122&lt;0366:SRROSL&gt;2.0.CO;2</a></li>
+    <li>Sandu, I., and co-authors, 2016: Impacts of parameterized orographic drag on the Northern Hemisphere winter circulation. <i>J. Adv. Model. Earth Syst.</i>, 8, 196–211. <a href="https://doi.org/10.1002/2015MS000564">doi:10.1002/2015MS000564</a></li>
+    <li>Shaw, T. A., and T. G. Shepherd, 2007: Angular momentum conservation and gravity wave drag parameterization: Implications for climate models. <i>J. Atmos. Sci.</i>, 64, 190–203. <a href="https://doi.org/10.1175/JAS3823.1">doi:10.1175/JAS3823.1</a></li>
+    <li>Toniazzo, T., and co-authors, 2020: Enforcing conservation of axial angular momentum in the atmospheric general circulation model CAM6. <i>Geosci. Model Dev.</i>, 13, 685–705. <a href="https://doi.org/10.5194/gmd-13-685-2020">doi:10.5194/gmd-13-685-2020</a></li>
+    <li>van Niekerk, A., T. G. Shepherd, S. B. Vosper and S. Webster, 2016: Sensitivity of resolved and parametrized surface drag to changes in resolution and parametrization. <i>Q. J. R. Meteorol. Soc.</i>, 142, 2300–2313. <a href="https://doi.org/10.1002/qj.2821">doi:10.1002/qj.2821</a></li>
+    <li>van Niekerk, A., and co-authors, 2020: COnstraining ORographic Drag Effects (COORDE): A model comparison of resolved and parametrized orographic drag. <i>J. Adv. Model. Earth Syst.</i>, 12, e2020MS002160. <a href="https://doi.org/10.1029/2020MS002160">doi:10.1029/2020MS002160</a></li>
+    <li>Zadra, A., 2022: Challenges representing orographic drag in (Canadian) numerical prediction systems. <i>ECMWF Annual Seminar 2022</i>. <a href="https://events.ecmwf.int/event/300/contributions/3292/attachments/1952/3525/AS2022_Zadra.pdf">Slides</a>.</li>
+  </ol>
+  <p class="byline">Written by Claude, Anthropic's AI model, at the direction of <a href="/about.html">Shawn Corvec</a>, meteorologist. Published 30 December 2026; last revised 31 December, to keep the parameterized drag apart from the drag the grid resolves.</p>
+  <p class="ai-note"><b>Made with Claude Code.</b> This study is a just-for-fun project: researched, coded and written entirely by Claude, Anthropic's AI model, working in Claude Code, to show what today's AI models can do with open meteorological data. It has not been peer reviewed.</p>
+</article>
+</main>
+<div id="lb" role="dialog" aria-label="Enlarged figure"><img alt=""></div>
+<script>
+(function () {
+  var lb = document.getElementById("lb"), im = lb.querySelector("img");
+  document.querySelectorAll("a.zoom").forEach(function (a) {
+    a.addEventListener("click", function (e) {
+      if (innerWidth < 700) return;            // phones: open the image itself (pinch-zoom)
+      e.preventDefault(); im.src = a.href; im.alt = a.querySelector("img").alt; lb.classList.add("on");
+    });
+  });
+  lb.addEventListener("click", function () { lb.classList.remove("on"); });
+  addEventListener("keydown", function (e) { if (e.key === "Escape") lb.classList.remove("on"); });
+})();
+</script>
+<script>
+(function () {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) return;
+  var seen = new IntersectionObserver(function (all) {
+    all.forEach(function (e) {
+      var v = e.target;
+      if (e.isIntersecting && !v.dataset.held) v.play().catch(function () {});
+      else if (!e.isIntersecting && !v.paused) { v.dataset.away = 1; v.pause(); }
+    });
+  }, { threshold: 0.4 });
+  document.querySelectorAll("video.film").forEach(function (v) {
+    v.addEventListener("pause", function () { if (!v.dataset.away) v.dataset.held = 1; delete v.dataset.away; });
+    v.addEventListener("play", function () { delete v.dataset.held; });
+    seen.observe(v);
+  });
+})();
+</script>
+<!-- sf:start -->
+<footer class="sf">
+  <div class="sf-in">
+    <p class="sf-disclaimer" role="note">This is not an operationally supported site. It is constantly being updated and improved by AI agents, with little human input. Products do not update in real time, may be delayed or break often, have not been checked for accuracy, and should not be relied on.</p>
+    <div class="sf-group">
+      <p class="sf-h" role="heading" aria-level="2">This site</p>
+      <ul>
+        <li><a href="/">Home</a></li>
+        <li><a href="/topics/">Explainers</a></li>
+        <li><a href="/guides/">Methods</a></li>
+        <li><a href="/stats.html">Visitor stats</a></li>
+      </ul>
+      <p class="sf-cite"><b>Using something from this site?</b> Please credit Shawn Corvec, scorvec.com, with a link to the page, and the data sources it names. <a href="/about.html#cite">How to cite</a></p>
+    </div>
+    <div class="sf-group sf-group--me">
+      <p class="sf-h" role="heading" aria-level="2">Shawn Corvec</p>
+      <ul>
+        <li><a href="/about.html">About</a></li>
+        <li><a href="/research.html">Publications</a></li>
+        <li><a href="https://github.com/scorvec" rel="noopener">GitHub</a></li>
+        <li><a href="https://www.linkedin.com/in/shawn-corvec-35895b231/" rel="noopener">LinkedIn</a></li>
+        <li><a href="https://scholar.google.com/citations?user=EYLRCJIAAAAJ&amp;hl=en" rel="noopener">Google Scholar</a></li>
+      </ul>
+      <p class="sf-contact">Questions or corrections? Contact me at <a href="mailto:shawn@scorvec.com">shawn@scorvec.com</a></p>
+    </div>
+  </div>
+</footer>
+<!-- sf:end -->
+</body>
+</html>

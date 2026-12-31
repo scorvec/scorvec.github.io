@@ -1,0 +1,98 @@
+name: Equatorial 10 m wind hour offsets (ERA5 1991-2020, 6-hourly)
+
+# Builder of scripts/mjo/data/reference/eq_u10_hour_offset.nc (scripts/mjo/src/build_eq_wind_clim.py --mode hours):
+# how far a 00 or 12 UTC 10 m zonal wind over 5S-5N sits from its day's mean, by longitude and common-year day, from
+# WeatherBench2's 6-hourly ERA5 (1.5 deg; anonymous GCS). The equatorial wind Hovmoller and the ocean Kelvin tracker
+# use it to put their 00/12 UTC fields on the daily-mean normal. Each part sums five years by day of year; the build
+# job fits the offsets, prints them by region and commits the file. parts_run rebuilds from an earlier run's parts
+# (kept 7 days) without fetching.
+on:
+  workflow_dispatch:
+    inputs:
+      parts_run:
+        description: 'Build from the parts of this earlier run (its id; empty = fetch them)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+  actions: read   # another run's artifacts (parts_run)
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt   # bounds every pip install (see the file)
+
+jobs:
+  part:
+    if: inputs.parts_run == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        years: [[1991, 1995], [1996, 2000], [2001, 2005], [2006, 2010], [2011, 2015], [2016, 2020]]
+    defaults:
+      run:
+        working-directory: scripts/mjo
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Install Python dependencies
+        run: |
+          pip install -r requirements-mjo.txt
+      - name: Five years of hour departures
+        run: |
+          mkdir -p out
+          python src/build_eq_wind_clim.py --mode hours --years ${{ matrix.years[0] }} ${{ matrix.years[1] }} \
+            --out out/eqh_${{ matrix.years[0] }}.npz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: eqhours-${{ matrix.years[0] }}
+          path: scripts/mjo/out/*.npz
+          retention-days: 7
+
+  build:
+    needs: part
+    if: ${{ !cancelled() && (needs.part.result == 'success' || inputs.parts_run != '') }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: scripts/mjo
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Install Python dependencies
+        run: |
+          pip install -r requirements-mjo.txt
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: eqhours-*
+          path: scripts/mjo/parts
+          merge-multiple: true
+          run-id: ${{ inputs.parts_run || github.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: The offsets
+        run: python src/build_eq_wind_clim.py --mode hours-build parts/*.npz
+      - name: Commit & push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          OUT=scripts/mjo/data/reference/eq_u10_hour_offset.nc
+          cd "$GITHUB_WORKSPACE"
+          SNAP=$(mktemp -d); cp "$OUT" "$SNAP/"
+          for i in 1 2 3 4 5; do
+            if ! timeout 120 git fetch --filter=blob:none origin main; then echo "fetch $i failed"; sleep 5; continue; fi
+            git reset --hard origin/main
+            cp "$SNAP/eq_u10_hour_offset.nc" "$OUT"
+            git add "$OUT"
+            if git diff --staged --quiet; then echo "No changes; skipping commit."; exit 0; fi
+            git commit -m "Equatorial 10 m wind hour offsets: ERA5 1991-2020, 6-hourly"
+            if timeout 180 git push; then echo "Pushed on attempt $i."; exit 0; fi
+            echo "Push $i rejected; resyncing and retrying…"
+            sleep 5
+          done
+          echo "ERROR: could not push after 5 attempts." >&2
+          exit 1

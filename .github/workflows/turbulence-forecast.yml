@@ -1,0 +1,70 @@
+name: Turbulence forecast (drafts)
+
+# The turbulence forecast for the hours given: of a global model on the scale of past reports (forecast.py), or the
+# HRRR's indices and mountain waves on its own levels (hrrr_maps.py). Artifact only; nothing is published.
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: 'The model'
+        type: choice
+        options: [ifs-0p1, gfs, ifs, gdps, hrrr]
+        default: ifs-0p1
+      cases:
+        description: 'Not for the HRRR: the run of "Turbulence cases" the scale is fitted on (the model or its like, two winters)'
+        default: ''
+      ranks:
+        description: 'Not for the HRRR: the run whose random places are on the forecast''s own grid'
+        default: ''
+      line:
+        description: 'HRRR: cross-sections, "lat,lon,lat,lon lat,lon,lat,lon"'
+        default: ''
+      valid:
+        description: 'Hours, "YYYYMMDDHH YYYYMMDDHH"; read 12-21 h ahead'
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt
+
+jobs:
+  forecast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts/turbulence
+            scripts/geps
+            scripts/lib
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet numpy scipy eccodes netCDF4
+      - name: Forecast
+        env:
+          MODEL: ${{ inputs.model }}
+          LINE: ${{ inputs.line }}
+          CASES: ${{ inputs.cases }}
+          RANKS: ${{ inputs.ranks }}
+          VALID: ${{ inputs.valid }}
+        run: |
+          read -ra hours <<< "$VALID"
+          if [ "$MODEL" = hrrr ]; then
+            read -ra lines <<< "$LINE"
+            python scripts/turbulence/hrrr_maps.py --valid "${hours[@]}" --line "${lines[@]}" --out forecast
+          else
+            gh run download "$CASES" --repo "$GITHUB_REPOSITORY" -p 'cases-*' -D cases
+            gh run download "$RANKS" --repo "$GITHUB_REPOSITORY" -p 'cases-*' -D ranks
+            python scripts/turbulence/forecast.py --cases cases --ranks ranks --model "$MODEL" --valid "${hours[@]}" --out forecast
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: forecast-${{ inputs.model }}
+          path: forecast
+          retention-days: 30

@@ -1,0 +1,144 @@
+name: Verification database, 06, 12 and 18Z runs
+
+# The single models' 06, 12 and 18Z runs matched with every GHCNh station, the radiosondes and Stage IV as the 00Z ones
+# are (scripts/verify/mverify_scores.py --archive-only), into the releases verify-cyc-YYYY-MM (scripts/verify/verifydb.sh)
+# as kinds of their own (cyc-sfc_, cyc-raob_, cyc-rain_, cyc-stats_), which the 00Z scores do not read. Each day the runs
+# 18 to 50 days old that the database lacks; a dispatch takes an earlier range. verify-backfill.yml makes the second copy.
+on:
+  schedule:
+    - cron: '50 13 * * *'
+  workflow_dispatch:
+    inputs:
+      first:
+        description: 'First day, YYYYMMDD (blank = 50 days ago)'
+        default: ''
+      last:
+        description: 'Last day, YYYYMMDD (blank = 18 days ago)'
+        default: ''
+      hours:
+        description: 'Hours of the runs'
+        default: '06 12 18'
+
+env:
+  PIP_CONSTRAINT: ${{ github.workspace }}/scripts/constraints.txt
+  MVERIFY_DB: ${{ github.workspace }}/.obs/obs.duckdb
+  MVERIFY: "mverify[grib,netcdf,zarr] @ git+https://github.com/scorvec/nwp_verification@6403ee4b913fbdddd5af0e4519859e52a0da7532"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: verify-cycle-pairs
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      chunks: ${{ steps.p.outputs.chunks }}
+      first: ${{ steps.p.outputs.first }}
+      end: ${{ steps.p.outputs.end }}
+      years: ${{ steps.p.outputs.years }}
+      igra: ${{ steps.p.outputs.igra }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/verify
+      - id: p
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FIRST: ${{ inputs.first }}
+          LAST: ${{ inputs.last }}
+          HOURS: ${{ inputs.hours || '06 12 18' }}
+        run: |
+          export FIRST=${FIRST:-$(date -u -d '50 days ago' +%Y%m%d)} LAST=${LAST:-$(date -u -d '18 days ago' +%Y%m%d)}
+          scripts/verify/verifydb.sh list > have.txt
+          python3 - >> "$GITHUB_OUTPUT" <<'EOF'
+          import json, os, sys
+          from datetime import date, datetime, timedelta
+          first, last = (datetime.strptime(os.environ[k], "%Y%m%d").date() for k in ("FIRST", "LAST"))
+          have = set(open("have.txt").read().split())
+          days = [first + timedelta(d) for d in range((last - first).days + 1)]
+          todo = [f"{d:%Y%m%d}{h}" for d in days for h in sorted(os.environ["HOURS"].split(), key=lambda h: h != "12")
+                  if not all(f"cyc-{k}_{d:%Y%m%d}{h}.parquet" in have for k in ("sfc", "raob", "stats"))]  # mverify_scores.held
+          chunks = [{"runs": " ".join(todo[i:i + 9])} for i in range(0, len(todo), 9)]
+          print("chunks=" + json.dumps(chunks))
+          if todo:
+              a, b = (datetime.strptime(t[:8], "%Y%m%d").date() for t in (min(todo), max(todo)))
+              end = b + timedelta(days=11)  # observations to day 10 of the last run
+              print(f"first={a:%Y-%m-%d}")
+              print(f"end={end:%Y-%m-%d}")
+              print("years=" + " ".join(str(y) for y in range(a.year, end.year + 1)))
+              print("igra=" + ("y2d" if a.year == date.today().year else "por"))
+          print(f"{len(todo)} runs to add, in {len(chunks)} jobs", file=sys.stderr)
+          EOF
+          cat "$GITHUB_OUTPUT"
+
+  observations:
+    needs: plan
+    if: needs.plan.outputs.chunks != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/constraints.txt
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: pip install --quiet "$MVERIFY"
+      - name: Radiosondes, surface stations and Stage IV for the whole range
+        run: |
+          mverify db init
+          mverify db igra --archive ${{ needs.plan.outputs.igra }} --since ${{ needs.plan.outputs.first }} --until ${{ needs.plan.outputs.end }}
+          mverify db ghcnh --year ${{ needs.plan.outputs.years }} --since ${{ needs.plan.outputs.first }} --until ${{ needs.plan.outputs.end }}
+          mverify db precip --product stageiv --start ${{ needs.plan.outputs.first }} --end ${{ needs.plan.outputs.end }}
+          mverify db status
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cycle-obs-db
+          path: |   # the database and its gridded analyses (Stage IV), not the download cache
+            .obs/obs.duckdb
+            .obs/obs_grids
+          include-hidden-files: true   # .obs is a dot directory
+          retention-days: 5
+          compression-level: 1
+
+  archive:
+    needs: [plan, observations]
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 4   # a backfill of months leaves room for the site's own jobs
+      matrix:
+        chunk: ${{ fromJson(needs.plan.outputs.chunks) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: pip install --quiet "$MVERIFY"
+      - uses: actions/download-artifact@v7
+        with:
+          name: cycle-obs-db
+          path: .obs
+      - name: Match and archive, one run at a time
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNS: ${{ matrix.chunk.runs }}
+        run: |
+          scripts/verify/verifydb.sh list > "$RUNNER_TEMP/have.txt"
+          failed=""
+          for i in $RUNS; do   # a run that fails is left for the next pass; the chunk's other runs go on
+            if python scripts/verify/mverify_scores.py --archive-only --db "$MVERIFY_DB" --work "$RUNNER_TEMP/fc" \
+                --inits "$i" "$i" --have "$RUNNER_TEMP/have.txt" --archive-out "$RUNNER_TEMP/db-new"; then
+              [ ! -d "$RUNNER_TEMP/db-new" ] || scripts/verify/verifydb.sh upload "$RUNNER_TEMP/db-new"
+            else
+              echo "::warning::$i failed, left for the next pass"; failed="$failed $i"
+            fi
+            rm -rf "$RUNNER_TEMP"/db-new "$RUNNER_TEMP"/fc
+          done
+          if [ -n "$failed" ]; then echo "::error::runs not archived:$failed"; exit 1; fi
