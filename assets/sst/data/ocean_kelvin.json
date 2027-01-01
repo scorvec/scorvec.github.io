@@ -1,1 +1,1 @@
-{"sla_through":"2026-12-30","waves":[],"wind_sources":["\u2193 AIFS-ENS 0-h analyses"]}
+{"sla_through":"2026-12-31","waves":[{"sign":-1,"lon":177.125,"amp_cm":-1.5,"speed":2.5,"track_days":3,"eta_240":"2027-02-01","eta_270":"2027-02-16"}],"wind_sources":["\u2193 AIFS-ENS 0-h analyses"]}
