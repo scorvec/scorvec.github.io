@@ -1092,7 +1092,7 @@ def footer_html(dark: bool) -> str:
 
     return (
         f'<!-- sf:start -->\n<footer class="{cls}">\n  <div class="sf-in">\n'
-        '    <p class="sf-disclaimer" role="note">This is not an operationally supported site. It is constantly being updated and improved by AI agents, with little human input. Products do not update in real time, may be delayed or break often, have not been checked for accuracy, and should not be relied on.</p>\n'
+        '    <p class="sf-disclaimer" role="note">This is an experimental research site, updated constantly by AI agents with limited human review. Products may be late, broken or wrong, and should not be relied on. For decisions, use official forecasts and warnings.</p>\n'
         '    <div class="sf-group">\n      <p class="sf-h" role="heading" aria-level="2">This site</p>\n      <ul>\n'
         + li(site)
         + "\n      </ul>\n"
