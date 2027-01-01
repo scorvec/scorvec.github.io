@@ -1,5 +1,5 @@
 {
- "built": "2027-01-01 17:38Z",
+ "built": "2027-01-01 18:40Z",
  "newest_init": "2027-01-01 12Z",
  "window": [
   "2027-01-02",
@@ -2078,15 +2078,15 @@
     "kind": "bottom-up"
    },
    "aifs1": {
-    "init": "2027-01-01 06Z",
+    "init": "2027-01-01 12Z",
     "members": 1,
-    "now": true,
-    "cap100_day15": 1.1,
-    "cap10_day15": 2.2,
+    "now": false,
+    "cap100_day15": 1.0,
+    "cap10_day15": 2.0,
     "frac100_day15": null,
-    "cross100": "2027-01-11",
+    "cross100": "2026-11-19",
     "cross10": "2027-01-14",
-    "kind": "bottom-up"
+    "kind": "top-down"
    },
    "ifs": {
     "init": "2027-01-01 00Z",
