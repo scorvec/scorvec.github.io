@@ -278,7 +278,7 @@ jobs:
             git -C "$W" -c user.name="Shawn Corvec" -c user.email="26825570+scorvec@users.noreply.github.com" commit -q -m "models: hrrr ECAPE $CYCLE"
             if timeout 180 git -C "$W" push -q origin HEAD:main; then
               echo "manifest pushed (attempt $i)"
-              echo "site deploy is batched - the dispatcher deploys within 15 min (pages.yml)"
+              echo "site deploy is batched - the dispatcher deploys within 30 min (pages.yml)"
               exit 0
             fi
             sleep 7

@@ -859,7 +859,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: write
-      actions: write   # the site deploy (pages.yml) right after the commit
+      actions: write   # the site deploy (pages.yml), strat-combine.yml and regimes.yml right after the commit
     steps:
       - uses: actions/checkout@v7
 
@@ -947,7 +947,9 @@ jobs:
             if git diff --staged --quiet; then echo "no changes after resync"; exit 0; fi
             git commit -q -m "$MSG"
             if timeout 180 git push origin HEAD:main; then
-              echo "pushed (attempt $i)"; echo "pushed=true" >> "$GITHUB_OUTPUT"; exit 0
+              echo "pushed (attempt $i)"; echo "pushed=true" >> "$GITHUB_OUTPUT"
+              if git show --name-only --format= HEAD | grep -c '^assets/regimes/data/regimes_members' > /dev/null; then echo "regimes=true" >> "$GITHUB_OUTPUT"; fi
+              exit 0
             fi
             echo "push $i rejected; resyncing"; sleep 5
           done
@@ -963,3 +965,15 @@ jobs:
         run: |
           gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main \
             || echo "::warning::pages.yml dispatch failed; the batched deploy will publish this commit"
+
+      # The figures and the regimes that hold every model are drawn from what was just committed: a commit pushed with
+      # GITHUB_TOKEN triggers nothing, a dispatch does.
+      - name: Draw what reads this run
+        if: steps.commit.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run strat-combine.yml --repo "$GITHUB_REPOSITORY" --ref main || echo "::warning::strat-combine dispatch failed"
+          if [ "${{ steps.commit.outputs.regimes }}" = "true" ]; then
+            gh workflow run regimes.yml --repo "$GITHUB_REPOSITORY" --ref main || echo "::warning::regimes dispatch failed"
+          fi

@@ -669,10 +669,10 @@
         .then(function (r) { if (t) clearTimeout(t); if (!r.ok) throw 0; return r.json(); })
         .catch(function () { if (t) clearTimeout(t); return next(); });
     }
-    // the file is rebuilt every 30 minutes: a copy less than 28 minutes old is not asked for again, nor any copy within
+    // the file is rebuilt every hour: a copy less than 58 minutes old is not asked for again, nor any copy within
     // 5 minutes of the last try (a late rebuild would otherwise be polled every minute)
     var t = Date.now();
-    if ((state.branchGen && t - state.branchGen < 28 * 60000) || t - (state.branchTry || 0) < 5 * 60000) return;
+    if ((state.branchGen && t - state.branchGen < 58 * 60000) || t - (state.branchTry || 0) < 5 * 60000) return;
     state.branchTry = t;
     next().then(function (j) {
       if (!j || !j.stations) return;
@@ -1349,7 +1349,7 @@
     if (y || tp) { var p = combine(y, tp); p.src = "cache"; p.cad = p.nAuto >= 6 ? 5 : 60; state.live[s.id] = p; state.cached = true; }
   });
   if (state.cached) render(); else { state.data = STATIONS.map(function () { return null; }); renderText(); renderCards(); }
-  // the site's own half-hourly file of all 22 stations (one request) paints first; IEM then tops each station up
+  // the site's own hourly file of all 22 stations (one request) paints first; IEM then tops each station up
   fetchBranch();
   refreshDue();
   setInterval(function () { if (!document.hidden) { refreshDue(); fetchBranch(); } }, 60000);

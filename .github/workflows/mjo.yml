@@ -489,12 +489,12 @@ jobs:
           exit 1
 
       # A commit pushed with GITHUB_TOKEN does not trigger the Pages deploy; deploys
-      # are batched and the dispatcher runs pages.yml within 15 min.
+      # are batched and the dispatcher runs pages.yml within 30 min.
       - name: Deploy the site
         if: success()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: echo "site deploy is batched - the dispatcher deploys within 15 min (pages.yml)"
+        run: echo "site deploy is batched - the dispatcher deploys within 30 min (pages.yml)"
 
       - name: Drop superseded caches
         if: always()

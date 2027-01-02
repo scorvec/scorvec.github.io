@@ -561,6 +561,9 @@ jobs:
     if: ${{ always() && needs.cycle.outputs.fresh == 'true' && (github.event_name == 'schedule' || github.event.inputs.publish == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: write   # strat-combine.yml and regimes.yml after the commit
     steps:
       - uses: actions/checkout@v7
 
@@ -614,6 +617,7 @@ jobs:
 
       # Only the static figures and the manifests are committed to main.
       - name: Commit & push
+        id: commit
         run: |
           git config user.name "Shawn Corvec"
           git config user.email "26825570+scorvec@users.noreply.github.com"
@@ -653,7 +657,23 @@ jobs:
             git rm -q --ignore-unmatch $RETIRED
             if git diff --staged --quiet; then echo "no changes after resync"; exit 0; fi
             git commit -q -m "$MSG"
-            if timeout 180 git push origin HEAD:main; then echo "pushed (attempt $i)"; exit 0; fi
+            if timeout 180 git push origin HEAD:main; then
+              echo "pushed (attempt $i)"; echo "pushed=true" >> "$GITHUB_OUTPUT"
+              if git show --name-only --format= HEAD | grep -c '^assets/regimes/data/regimes_members' > /dev/null; then echo "regimes=true" >> "$GITHUB_OUTPUT"; fi
+              exit 0
+            fi
             echo "push $i rejected; resyncing"; sleep 5
           done
           echo "push failed after retries"; exit 1
+
+      # The figures and the regimes that hold every model are drawn from what was just committed: a commit pushed with
+      # GITHUB_TOKEN triggers nothing, a dispatch does.
+      - name: Draw what reads this run
+        if: steps.commit.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run strat-combine.yml --repo "$GITHUB_REPOSITORY" --ref main || echo "::warning::strat-combine dispatch failed"
+          if [ "${{ steps.commit.outputs.regimes }}" = "true" ]; then
+            gh workflow run regimes.yml --repo "$GITHUB_REPOSITORY" --ref main || echo "::warning::regimes dispatch failed"
+          fi

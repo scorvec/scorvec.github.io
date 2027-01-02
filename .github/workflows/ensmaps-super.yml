@@ -2,20 +2,13 @@ name: Global ensemble maps — super-ensemble
 
 # ens-anomalies.html's super-ensemble (scripts/ensmaps/ensmaps_super.py): the IFS-ENS, AIFS-ENS, GEFS and GEPS runs
 # from the same 00 or 12 UTC start, a quarter each, from the four runs' statistics in the release ensmaps-stats
-# (ensmaps.yml keeps them, scripts/ensmaps/stats_store.sh; nothing is fetched from any model's server). After each
-# ensemble's run this plans the newest cycle all four have on their pages; it makes that cycle when it is new or one of
+# (ensmaps.yml keeps them, scripts/ensmaps/stats_store.sh; nothing is fetched from any model's server). Each
+# ensemble's job dispatches this once its 00 or 12Z run is published; this plans the newest cycle all four have on their pages; it makes that cycle when it is new or one of
 # its runs was made again since (IFS-ENS adds its 0.1-deg 2 m temperature hours after the rest), and exits in about a
 # minute otherwise. Each super run's own statistics
 # (super-<cycle>.npz in the same release) serve the change maps of the super runs up to 48 h later; older ones are
 # deleted. Frames to the frames store only, then the manifest (assets/models/ensmaps_super.json) to main.
 on:
-  workflow_run:
-    workflows:
-      - "Global ensemble maps — IFS-ENS"
-      - "Global ensemble maps — AIFS-ENS"
-      - "Global ensemble maps — GEFS"
-      - "Global ensemble maps — GEPS"
-    types: [completed]
   workflow_dispatch:
     inputs:
       cycle:
@@ -45,13 +38,12 @@ env:
 
 jobs:
   run:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: main   # a workflow_run event checks out the default branch as it is now; the dispatch says so too
+          ref: main   # as it is now: a run that waited would otherwise check out an older commit
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /scripts/ensmaps/

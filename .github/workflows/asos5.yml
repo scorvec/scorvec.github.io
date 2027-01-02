@@ -3,8 +3,8 @@ name: ASOS5 overlay data
 # Refreshes data/asos5/asos5_latest.{js,json} with scripts/asos5/asos5_update.py - the 5-minute ASOS
 # observations from NOAA MADIS (HFMETAR hourly files), hourly METARs from api.weather.gov for the stations
 # outside that feed, and the 6-hour and daily max/min groups from the Aviation Weather Center - and
-# force-pushes them as a single parentless commit to the asos5-data branch every 30 min
-# (the dispatcher fires this at :05 and :35). Settled hours are cached under scripts/asos5/cache
+# force-pushes them as a single parentless commit to the asos5-data branch every hour
+# (the dispatcher fires this at :05; the page reads each station's newest reports itself). Settled hours are cached under scripts/asos5/cache
 # (gitignored) so a run fetches only the hours that can still change; the
 # actions cache keeps that warm between runs (restored from the newest entry,
 # saved under a hash of the files when they changed, older entries deleted).
@@ -12,7 +12,7 @@ on:
   # Backstop crons at the dispatcher's slots, for when it is off. GitHub delivers them late when at all, so they set
   # no timing: a scheduled run that finds the branch pushed in the last 20 min stops after the first step.
   schedule:
-    - cron: '5,35 * * * *'
+    - cron: '5 * * * *'
   workflow_dispatch:
 
 permissions:

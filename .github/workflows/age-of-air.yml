@@ -76,4 +76,4 @@ jobs:
         if: success()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: echo "site deploy is batched - the dispatcher deploys within 15 min (pages.yml)"
+        run: echo "site deploy is batched - the dispatcher deploys within 30 min (pages.yml)"

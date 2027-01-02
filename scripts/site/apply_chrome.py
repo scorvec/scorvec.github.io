@@ -392,7 +392,7 @@ PRODUCTS = [
                         "/skewt/",
                         "Sounding explorer",
                         "Real-time and archived radiosondes worldwide, drawn and analysed in the browser, with launch history and record rings.",
-                        "Hourly mirror",
+                        "Hourly around launches",
                         "Radiosondes worldwide, live",
                     ),
                     (
@@ -421,7 +421,7 @@ PRODUCTS = [
                         "Global temperature records",
                         "A world map of the record highs and lows set yesterday and so far today, for the date, for the month and all-time, at stations "
                         "with at least 30 years of history, with each old record and when it was set.",
-                        "Hourly",
+                        "Every three hours",
                         "Yesterday's, and today's so far",
                     ),
                     (
@@ -450,7 +450,7 @@ PRODUCTS = [
                         "The next 48 hours on one map of North America: clear-air turbulence by flight level, mountain waves, storm tops, "
                         "flight category from ceiling and visibility, low-level wind shear and icing; with the world's turbulence, and the last four "
                         "days of reports from pilots and airliners set against the forecast.",
-                        "Every 30 minutes",
+                        "Hourly",
                         "Turbulence, icing, ceilings, visibility, wind shear",
                     ),
                 ],

@@ -239,4 +239,4 @@ jobs:
           echo "push failed after retries"; exit 1
       - name: Deploy the site
         if: steps.commit.outputs.pushed == '1'
-        run: echo "site deploy is batched - the dispatcher deploys within 15 min (pages.yml)"
+        run: echo "site deploy is batched - the dispatcher deploys within 30 min (pages.yml)"

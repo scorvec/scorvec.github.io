@@ -7,19 +7,12 @@ name: Stratosphere, every model's newest run (polar vortex figures, SSW summary)
 # vshape), the descent watch (run_record.py combined reach), how the recent runs verified (strat_verify.py), and the regional reflection
 # index of every ensemble (reflection_index.py) with what followed the past events (reflection_past.py), and the North
 # Pacific jet of every model (scripts/mjo/src/pacjet_all.py). Each model's job records its own run as it lands (strat.yml AIFS-ENS; strat-ifs.yml the IFS-ENS, IFS
-# control, GDPS, GEOS FP, and GEFS and GEPS - the fast lane too; strat-aifs1.yml AIFS single; aifs-subs.yml AIFS-SUBS); after every such run this draws them from each
+# control, GDPS, GEOS FP, and GEFS and GEPS - the fast lane too; strat-aifs1.yml AIFS single; aifs-subs.yml AIFS-SUBS, and pacjet-ext.yml the
+# weeks 3-5 jet) and then dispatches this, only when it committed something; this draws them from each
 # model's newest record and main's published JSON. Nothing is downloaded, and this is the only writer of these files,
 # so runs that finish close together cannot overwrite each other's models: a later run of this cancels an earlier one
 # still going and draws the newer state.
 on:
-  workflow_run:
-    workflows:
-      - "Stratosphere (vortex, waves 1 and 2, E-P flux from GEFS)"
-      - "Stratosphere, IFS-ENS, IFS control, GEFS and GEPS (vortex, heat flux, waves 1 and 2, winds, drip, zero line, jet)"
-      - "Stratosphere, AIFS single (vortex winds, waves 1 and 2, drip, polar cap, vortex record)"
-      - "AIFS-SUBS days 1-46"
-      - "North Pacific jet - weeks 3-5 (GEFS)"
-    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -40,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: main   # a workflow_run event checks out the default branch as it is now; the dispatch says so too
+          ref: main   # as it is now: a run that waited would otherwise check out an older commit
       - uses: actions/setup-python@v7
         with:
           python-version: '3.11'

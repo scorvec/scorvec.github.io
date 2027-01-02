@@ -23,8 +23,8 @@ on:
   # dispatcher fires this on time - these only matter when it is off)
   schedule:
     - cron: '50 */3 * * *'
-  # Triggered hourly by the dispatcher (:50) plus four once-a-day schedule
-  # callers as backstops. An hourly run is cheap: IEM is asked only about hour
+  # The dispatcher fires this at :50, hourly around the 00 and 12Z launches (23-03 and 11-15Z) and at 06, 08, 18 and
+  # 20Z for the 06 and 18Z specials (on the map within 2-3 h). A run is cheap: IEM is asked only about hour
   # slots not yet asked (state.json on the data branch), at most 6 requests per
   # run (~1-4 MB); ECCC lists only changed Datamart directories (~0-0.2 MB) and GETs
   # only files that outrank what it holds (~0-5 MB); WIS2 fetches only keys not seen

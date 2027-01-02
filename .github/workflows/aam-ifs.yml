@@ -22,6 +22,10 @@ on:
       time:
         description: 'Cycle hour, 00 or 12 (blank = latest)'
         default: ''
+      force:
+        description: 'Build even when main already carries the cycle'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -80,13 +84,14 @@ jobs:
           fi
           echo "date=$D" >> "$GITHUB_OUTPUT"; echo "time=$T" >> "$GITHUB_OUTPUT"
           echo "cycle: $D ${T}Z"
-      # Dispatches always build. A scheduled run builds only when main's torque_ranges.json is not already this cycle's.
+      # A run builds only when main's torque_ranges.json is not already this cycle's: it is fired as the cycle completes
+      # and again at a fixed slot. A date asked for, or `force`, builds anyway.
       - name: Already published?
         id: done
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "${{ github.event_name }}" != "schedule" ]; then echo "build=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ "${{ inputs.force }}" = "true" ] || [ -n "${{ inputs.date }}" ]; then echo "build=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           D="${{ steps.cyc.outputs.date }}"; want="${D:0:4}-${D:4:2}-${D:6:2}T${{ steps.cyc.outputs.time }}Z"
           have=$(gh api "repos/$GITHUB_REPOSITORY/contents/assets/sst/data/torque_ranges.json?ref=main" \
                    -H "Accept: application/vnd.github.raw+json" 2>/dev/null \

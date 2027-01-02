@@ -65,6 +65,7 @@ env:
 
 permissions:
   contents: write
+  actions: write   # strat-combine.yml after the commit
 
 concurrency:
   group: strat-aifs1
@@ -196,6 +197,7 @@ jobs:
       # The stills, data, records and manifests to main. Never rebase: snapshot the staged outputs, then on each attempt
       # reset to a fresh origin/main, lay the snapshot back on and commit (the strat.yml pattern).
       - name: Commit & push
+        id: commit
         if: always() && env.PUBLISH == 'true'
         run: |
           git config user.name "Shawn Corvec"
@@ -220,10 +222,22 @@ jobs:
             for f in $FILES; do git add "$f"; done
             if git diff --staged --quiet; then echo "no changes after resync"; exit 0; fi
             git commit -q -m "$MSG"
-            if timeout 180 git push origin HEAD:main; then echo "pushed (attempt $i)"; exit 0; fi
+            if timeout 180 git push origin HEAD:main; then
+              echo "pushed (attempt $i)"; echo "pushed=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
             echo "push $i rejected; resyncing"; sleep 5
           done
           echo "push failed after retries"; exit 1
+
+      # The figures that hold every model are drawn from what was just committed: a commit pushed with GITHUB_TOKEN
+      # triggers nothing, a dispatch does.
+      - name: Draw what reads this run
+        if: always() && steps.commit.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run strat-combine.yml --repo "$GITHUB_REPOSITORY" --ref main || echo "::warning::strat-combine dispatch failed"
 
       # Red when a product rendered nothing (every render is a `par` guard, so a green products step proves nothing);
       # last, so whatever did render was published first.

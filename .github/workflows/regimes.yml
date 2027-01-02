@@ -5,18 +5,12 @@ name: Weather regimes (multi-model)
 # matplotlib, ~2 min, no downloads. The producers:
 #   GEPS      geps.yml (Mon/Thu)                  -> assets/geps/regimes_members.json; dispatches this
 #   GEFS      gefs.yml (daily)                    -> assets/gefs/data/gefs_regimes_members.json; dispatches this
-#   AIFS-ENS  strat.yml light job (00Z cycles)    -> assets/regimes/data/regimes_members_aifs.json
-#   IFS-ENS   strat-ifs.yml heights job (00Z cycles) -> assets/regimes/data/regimes_members_ifs.json
-# It runs when any producer's workflow completes, plus two backstop slots; it exits early when no input changed.
+#   AIFS-ENS  strat.yml light job (00Z cycles)    -> assets/regimes/data/regimes_members_aifs.json; dispatches this
+#   IFS-ENS   strat-ifs.yml heights job (00Z cycles) -> assets/regimes/data/regimes_members_ifs.json; dispatches this
+# A producer dispatches it once its member file is on main; two backstop slots; it exits early when no input changed.
 # A model whose newest run is too old is left out and the figure says so.
 
 on:
-  workflow_run:
-    workflows:
-      - "GEFS extended outlook"
-      - "Stratosphere (vortex, waves 1 and 2, E-P flux from GEFS)"
-      - "Stratosphere, IFS-ENS, IFS control, GEFS and GEPS (vortex, heat flux, waves 1 and 2, winds, drip, zero line, jet)"
-    types: [completed]
   schedule:
     - cron: "50 11 * * *"
     - cron: "50 23 * * *"
@@ -88,4 +82,4 @@ jobs:
         if: steps.commit.outputs.pushed == '1'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: echo "site deploy is batched - the dispatcher deploys within 15 min (pages.yml)"
+        run: echo "site deploy is batched - the dispatcher deploys within 30 min (pages.yml)"

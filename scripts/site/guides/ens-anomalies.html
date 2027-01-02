@@ -11,7 +11,7 @@ number of members that agree.</p>
 <tr><th>Ensemble</th><th>Members</th><th>Grid</th><th>Runs</th></tr>
 <tr><td><b>IFS-ENS</b>, ECMWF's physics ensemble</td><td>50 perturbed members</td><td>2&nbsp;m temperature 0.1&deg;, the rest 0.25&deg;</td><td>00 and 12&nbsp;UTC to day&nbsp;15</td></tr>
 <tr><td><b>AIFS-ENS</b>, ECMWF's machine-learned ensemble</td><td>control and 50 perturbed</td><td>0.25&deg;</td><td>00, 06, 12 and 18&nbsp;UTC</td></tr>
-<tr><td><b>GEFS</b>, NOAA</td><td>control and 30 perturbed</td><td>0.5&deg;</td><td>00, 06, 12 and 18&nbsp;UTC</td></tr>
+<tr><td><b>GEFS</b>, NOAA</td><td>control and 30 perturbed</td><td>0.5&deg;</td><td>00 and 12&nbsp;UTC</td></tr>
 <tr><td><b>GEPS</b>, Environment and Climate Change Canada</td><td>control and 20 perturbed</td><td>0.5&deg;</td><td>00 and 12&nbsp;UTC</td></tr>
 <tr><td><b>Super-ensemble</b>, the four combined</td><td>153 members, a quarter of the weight per ensemble</td><td>0.5&deg; cells</td><td>00 and 12&nbsp;UTC</td></tr>
 </table></div>
@@ -32,8 +32,7 @@ here. GEPS's 0.5&deg; is the finest its source publishes.</p>
 <ul>
 <li>A day is a calendar day in UTC: the mean of the 06, 12, 18 and 24&nbsp;UTC fields.</li>
 <li>A 00&nbsp;UTC run has 15 full days, and day&nbsp;1 is the day it starts. A 06, 12 or 18&nbsp;UTC run has 14: day&nbsp;1
-is the next day, and its part-days at each end are left out. GEFS and GEPS run to 16 days and have one more. An
-IFS-ENS run from 06 or 18&nbsp;UTC has 5.</li>
+is the next day, and its part-days at each end are left out. GEFS and GEPS run to 16 days and have one more.</li>
 <li>The periods are days 1&ndash;5, 6&ndash;10 and 11&ndash;15 (11&ndash;14 for a 06, 12 or 18&nbsp;UTC run), each the mean of
 its days.</li>
 <li>A member missing any field in a period is left out of it. A period with fewer than 80&nbsp;% of the members is not

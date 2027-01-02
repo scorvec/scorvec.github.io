@@ -2,11 +2,11 @@ name: Global temperature records
 
 # records.html: yesterday's highs and lows and today's so far, at every long-running station against its records in the
 # release records-ref-v1 (records-ref.yml), from the reports on the WMO's open exchange and, for the US, its airports'
-# hourly reports and NOAA's Regional Climate Centers (scripts/records/records_day.py). Every hour; the reports already
+# hourly reports and NOAA's Regional Climate Centers (scripts/records/records_day.py). Every three hours; the reports already
 # read are kept in the cache between runs. `card` also redraws the homepage card's picture.
 on:
   schedule:
-  - cron: '20 * * * *'
+  - cron: '20 */3 * * *'
   workflow_dispatch:
     inputs:
       date:

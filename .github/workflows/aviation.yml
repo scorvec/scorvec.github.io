@@ -6,7 +6,7 @@ name: Turbulence forecast and reports
 # Everything goes to the frames store; only the homepage card's picture is committed, when `card` asks for it.
 on:
   schedule:
-    - cron: '14,44 * * * *'
+    - cron: '14 * * * *'
   workflow_dispatch:
     inputs:
       pilot:

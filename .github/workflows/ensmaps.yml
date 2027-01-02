@@ -97,7 +97,7 @@ on:
 
 permissions:
   contents: write
-  actions: write   # delete superseded entries from the Actions cache
+  actions: write   # delete superseded entries from the Actions cache; dispatch ensmaps-super.yml
 
 concurrency:
   group: ensmaps-${{ inputs.model }}
@@ -329,6 +329,11 @@ jobs:
           done
           echo "ERROR: could not push after 5 attempts." >&2
           exit 1
+      - name: The super-ensemble, once all four have the cycle (ensmaps-super.yml plans that)
+        if: steps.run.outputs.done == '1' && (endsWith(steps.plan.outputs.cycle, '00') || endsWith(steps.plan.outputs.cycle, '12'))
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run ensmaps-super.yml --repo "$GITHUB_REPOSITORY" --ref main || echo "::warning::ensmaps-super dispatch failed"
 
   clusters:
     needs: run

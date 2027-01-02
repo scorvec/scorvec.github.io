@@ -12,7 +12,7 @@ Ensembles and grids (one job per model, each as its run lands; ensmaps.yml):
   gefs  GEFS, the control and 30 perturbed members, 0.5 deg (pgrb2a); NOAA's S3 bucket noaa-gefs-pds only, byte
         ranges through each file's .idx
   geps  GEPS, the control and 20 perturbed members, 0.5 deg; the MSC Datamart through scripts/geps/datamart.py
-Runs: 00, 06, 12 and 18Z (GEPS and IFS-ENS 00 and 12Z: the IFS-ENS 06/18Z runs stop at +144 h), each to +360 h
+Runs: 00 and 12Z (AIFS-ENS 06 and 18Z too; the IFS-ENS 06/18Z runs stop at +144 h), each to +360 h
 (GEFS and GEPS +384 h; Model.runs). A run can be followed as it lands (--follow, planned with --started once its first day is
 complete): each step is fetched as soon as its source has it, and at the end of days 5 and 10 what is done is published
 (--checkpoint: the days and the windows they close, "through" in the manifest entry); the change maps, the regimes,
@@ -504,7 +504,7 @@ MODELS = {
                   ready_ecmwf("aifs"), dict.fromkeys(("00", "06", "12", "18"), (LAST_STEP, 7.5))),
     "gefs": Model("gefs", "GEFS", 31, 0, dict.fromkeys(FIELDS, G50), "", fetch_gefs,
                   "GEFS control and 30 perturbed members, 0.5° (NOAA open data, AWS)", ready_gefs,
-                  dict.fromkeys(("00", "06", "12", "18"), (384, 6.0))),
+                  dict.fromkeys(("00", "12"), (384, 6.0))),
     "geps": Model("geps", "GEPS", 21, 0, dict.fromkeys(FIELDS, G50), "perturbationNumber", fetch_geps,
                   "GEPS control and 20 perturbed members, 0.5° (MSC Datamart)", ready_geps,
                   dict.fromkeys(("00", "12"), (384, 5.3))),

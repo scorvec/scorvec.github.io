@@ -19,6 +19,7 @@ on:
 
 permissions:
   contents: write
+  actions: write   # strat-combine.yml (the every-model jet figures) after the commit
 
 concurrency:
   group: pacjet-ext
@@ -70,6 +71,8 @@ jobs:
           python scripts/mjo/src/pacjet_ext.py --date "${{ steps.which.outputs.date }}" --out-dir assets/sst
       - name: Commit & push
         if: steps.which.outputs.date
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -85,7 +88,11 @@ jobs:
             for f in $OUT; do [ -e "$f" ] && git add --sparse "$f"; done
             if git diff --staged --quiet; then echo "No changes; skipping commit."; exit 0; fi
             git commit -m "North Pacific jet, weeks 3-5: GEFS ${{ steps.which.outputs.date }}"
-            if timeout 180 git push; then echo "Pushed on attempt $i."; exit 0; fi
+            if timeout 180 git push; then
+              echo "Pushed on attempt $i."
+              gh workflow run strat-combine.yml --repo "$GITHUB_REPOSITORY" --ref main || echo "::warning::strat-combine dispatch failed"
+              exit 0
+            fi
             echo "Push $i rejected; resyncing and retrying…"
             sleep 5
           done

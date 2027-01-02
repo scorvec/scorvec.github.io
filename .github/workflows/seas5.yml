@@ -382,7 +382,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          echo "site deploy is batched - the dispatcher deploys within 15 min (pages.yml)"
+          echo "site deploy is batched - the dispatcher deploys within 30 min (pages.yml)"
           # the first run starts the one that collects the queued pieces, once the page carries this issue
           if [ "${{ steps.gate.outputs.first }}" = "1" ] && grep -q '"issue": *"${{ steps.gate.outputs.issue }}"' assets/sst/data/seas5_outlook.json; then
             gh workflow run seas5.yml --repo "$GITHUB_REPOSITORY" -f issue="${{ steps.gate.outputs.issue }}" -f window=true \

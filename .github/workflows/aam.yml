@@ -8,7 +8,7 @@ name: Dynamic tropopause (IFS control)
 # they read; angular momentum and its torque budget to IFS-ENS (aam-ifs.yml); the tropical-cyclone products to tc.yml.
 on:
   # Backstop crons at the dispatcher's slots, for when it is off. GitHub delivers them hours late when at all, so
-  # they set no timing: a scheduled run whose cycle main already carries stops in the check job.
+  # they set no timing: a run whose cycle main already carries stops in the check job.
   schedule:
     - cron: '20 9 * * *'
     - cron: '20 21 * * *'
@@ -20,6 +20,10 @@ on:
       time:
         description: 'Cycle hour, 00 or 12 (blank = latest)'
         default: ''
+      force:
+        description: 'Build even when main already carries the cycle'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -80,14 +84,14 @@ jobs:
           echo "date=$D" >> "$GITHUB_OUTPUT"; echo "time=$T" >> "$GITHUB_OUTPUT"
           echo "cycle: $D ${T}Z"
 
-      # Dispatches always build. A scheduled run builds only when main's dt_manifest.json (written for every cycle this
-      # job publishes) is not already this cycle's: the dispatcher got there first.
+      # A run builds only when main's dt_manifest.json (written for every cycle this job publishes) is not already this
+      # cycle's: it is fired as the cycle completes and again at a fixed slot. A date asked for, or `force`, builds anyway.
       - name: Already published?
         id: done
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "${{ github.event_name }}" != "schedule" ]; then echo "build=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ "${{ inputs.force }}" = "true" ] || [ -n "${{ inputs.date }}" ]; then echo "build=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           D="${{ steps.cyc.outputs.date }}"; want="${D:0:4}-${D:4:2}-${D:6:2}T${{ steps.cyc.outputs.time }}:00Z"
           have=$(gh api "repos/$GITHUB_REPOSITORY/contents/assets/sst/anim/dt_manifest.json?ref=main" \
                    -H "Accept: application/vnd.github.raw+json" 2>/dev/null \
@@ -173,12 +177,12 @@ jobs:
           exit 1
 
       # A commit pushed with GITHUB_TOKEN does not trigger the Pages deploy; deploys
-      # are batched and the dispatcher runs pages.yml within 15 min.
+      # are batched and the dispatcher runs pages.yml within 30 min.
       - name: Deploy the site
         if: success()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: echo "site deploy is batched - the dispatcher deploys within 15 min (pages.yml)"
+        run: echo "site deploy is batched - the dispatcher deploys within 30 min (pages.yml)"
 
       - name: Summary
         if: always()

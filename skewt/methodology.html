@@ -393,7 +393,7 @@
   that changed and keeps the richest file per launch, so the entire sounding replaces the partial one and a
   WIS 2.0 relay of the same bulletin never replaces Canada's own copy. The rest of the world comes from the
   <a href="https://registry.opendata.aws/wis2-global-cache/" target="_blank" rel="noopener">WMO WIS 2.0
-  Global Cache</a> on AWS Open Data: every hour the job lists the radiosonde BUFR messages the national
+  Global Cache</a> on AWS Open Data: each run of the job (hourly around the 00 and 12 UTC launches, and four times between them) lists the radiosonde BUFR messages the national
   services published (directly, and through the DWD and JMA gateways that re-publish the GTS), fetches
   only the ones it has not seen, decodes them with ecCodes and keeps, for each station and launch hour,
   the most complete message (temperature, humidity, wind and height on the most levels), never letting
@@ -552,7 +552,7 @@
   sounding on display.</p>
 
   <h2>5. The record watch</h2>
-  <p>Every hour, with each update of the mirror, every station's newest sounding is compared against its
+  <p>With each update of the mirror, every station's newest sounding is compared against its
   climatology for the same time of year (±10 days) and synoptic hour. A station is flagged when a value falls
   outside its own 5th–95th percentile; a record is a value that beats the station's stored extreme for
   the date window, or over its whole archive (all-time), by a clear margin (10 m, 0.5 °C, 1 mm of

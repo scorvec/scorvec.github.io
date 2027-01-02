@@ -252,6 +252,7 @@ jobs:
             if timeout 180 git push; then
               echo "Pushed on attempt $i."
               gh workflow run regimes.yml --repo "$GITHUB_REPOSITORY" || echo "::warning::regimes dispatch failed"
+              gh workflow run strat-combine.yml --repo "$GITHUB_REPOSITORY" --ref main || echo "::warning::strat-combine dispatch failed"
               exit 0
             fi
             echo "Push $i rejected; resyncing and retrying…"
