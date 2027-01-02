@@ -444,7 +444,7 @@ def fig_qbo(ds, out):
     top = header(
         fig,
         f"MERRA-2 GMI · QBO signal in the mean age of stratospheric air · {per[:4]}–{per[9:13]}",
-        "Change in mean age per one standard deviation of westerly equatorial wind at 50 hPa (left, "
+        "Change in mean age per one standard deviation of the equatorial zonal wind (westerly) at 50 hPa (left, "
         f"{sd['u50']:.0f} m/s) and at 30 hPa (right, {sd['u30']:.0f} m/s), fitted together with each other, the trend "
         "and ENSO. Shaded only where significant (false-discovery rate 10 %); dashed: the climatological age.",
     )

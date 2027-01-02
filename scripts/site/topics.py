@@ -187,8 +187,8 @@ the <a href="/topics/sudden-stratospheric-warming.html">SSW explainer</a> has th
 winters have a December–March warming and 65 % of strong El Niño winters do. The observed record is too short to show the
 effect. La Niña changes little in those models, though in the observed record warmings have been common in both El Niño and La Niña
 winters (Butler and Polvani, 2011).</li>
-<li><b>An easterly QBO raises them.</b> When the equatorial wind at 50 hPa blows from the east in October and November, 55 %
-of winters in five models with a realistic QBO have a warming, against 44 % when it blows from the west. This is the
+<li><b>An easterly QBO raises them.</b> When the equatorial zonal wind at 50 hPa is from the east in October and November, 55 %
+of winters in five models with a realistic QBO have a warming, against 44 % when it is from the west. This is the
 effect Holton and Tan (1980) found in the vortex itself.</li>
 </ul>
 <p>The winter of 2026/27 has one of each: a strong El Niño, which raises the odds, and a westerly QBO, which lowers
@@ -272,7 +272,7 @@ after 30 to 60 days (Madden and Julian, 1971; Zhang, 2005). Its <b>phase</b> say
 
 <h2>How to read the diagram</h2>
 <p>The diagram of Wheeler and Hendon (2004) plots one point a day. Its axes are the two parts of the Real-time
-Multivariate MJO index, RMM1 and RMM2: how closely the day's equatorial winds at 850 and 200 hPa, and cloudiness (OLR), match the MJO's
+Multivariate MJO index, RMM1 and RMM2: how closely the day's equatorial zonal winds at 850 and 200 hPa, and cloudiness (OLR), match the MJO's
 two leading patterns. From them</p>
 <p>$$\text{amplitude} = \sqrt{\mathrm{RMM1}^2 + \mathrm{RMM2}^2}$$</p>
 <ul>

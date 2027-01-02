@@ -1000,13 +1000,13 @@ def main() -> int:
             [
                 shot(
                     SEC[f"jet_{name.lower()}"],
-                    f"The solar cycle's effect on the westerly wind in {full[name]} from the equator to the pole and "
+                    f"The solar cycle's effect on the zonal-mean zonal wind in {full[name]} from the equator to the pole and "
                     "from 100 to 1 hPa, over lines of the month's average wind"
                     + (", with the tested region boxed." if name in Rj["targets"] else "."),
                 )
                 for name in G_["months"]
             ],
-            "The solar cycle&rsquo;s effect on the westerly wind from the equator to the pole, month by month, per standard "
+            "The solar cycle&rsquo;s effect on the zonal-mean zonal wind from the equator to the pole, month by month, per standard "
             f"deviation of solar flux ({f_sd:.0f} units), in {G_['n']} winters of ERA5 from 1979/80{'' if G_['n'] == Rj['n'] else ', the newest left out until its later months are in'} "
             f"(lines: the month&rsquo;s average wind, every 10&nbsp;m/s; box: the tested region; dots: cells that pass the false-discovery test{'' if g_dots else '; none does'}). The route predicts a faster jet in the box in early winter, moving "
             "poleward and downward in the later panels." + beyond(SEC["jet_dec"]["lim"], "&nbsp;m/s", G_["beta"]),
@@ -1604,7 +1604,7 @@ def main() -> int:
   <h3 id="labitzke">The QBO route</h3>
   <div class="split">
    <div>
-  <p>The QBO, the wind over the equator that reverses about every 14 months ({cite("baldwin01")}), is known to affect
+  <p>The QBO, the zonal wind over the equator that reverses about every 14 months ({cite("baldwin01")}), is known to affect
   the vortex by itself ({cite("holton80")}). {cite("labitzke87")} and {cite("labitzke88")} proposed that the vortex
   answers the solar cycle in opposite ways in its two phases; later analyses include {cite("camp07")}, and the QBO&rsquo;s
   influence on the vortex is reviewed in {cite("anstey14")}. Over all {P["n"]} winters, the correlation between the solar cycle and the January&ndash;February wind is

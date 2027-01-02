@@ -356,7 +356,7 @@ def plot(info, daily: pd.DataFrame, years: list[int], fname="mei_nowcast.webp", 
         else f"MEI.v2 nowcast vs the {years[0]}–{years[-1]} El Niño"
     )
     ax.set_title(
-        f"{head}  ·  from Niño-3.4, the SOI and the equatorial 850 hPa wind",
+        f"{head}  ·  from Niño-3.4, the SOI and the equatorial 850 hPa zonal wind",
         fontsize=11,
     )
     ax.legend(loc="upper left", fontsize=9, framealpha=0.9)

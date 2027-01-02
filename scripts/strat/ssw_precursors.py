@@ -174,7 +174,7 @@ def fig_qbo(R, out):
     ax.invert_yaxis()
     ax.set_xlim(-0.5, 0.78)
     ax.axvline(0, color="#9aa3ad", lw=0.8)
-    ax.set_xlabel("correlation, Oct–Nov QBO wind\nand the zonal-mean zonal wind, 60°N 10 hPa", fontsize=9)
+    ax.set_xlabel("correlation, Oct–Nov equatorial zonal wind\nand the zonal-mean zonal wind, 60°N 10 hPa", fontsize=9)
     ax.set_title(f"Observed, {len(Q['winters'])} winters", loc="left", fontsize=10.5, color=INK)
     ax.legend(
         handles=[
@@ -200,9 +200,9 @@ def fig_qbo(R, out):
     xx = np.linspace(-35, 20, 50)
     ax.plot(xx, rg["a"] + rg["b"] * xx, color=INK, lw=1.6)
     ax.axvline(0, color="#9aa3ad", lw=0.8)
-    ax.set_xlabel("Oct–Nov wind at 50 hPa, m/s\n← easterly   westerly →", fontsize=9)
+    ax.set_xlabel("Oct–Nov equatorial zonal wind, m/s\n← easterly   westerly →", fontsize=9)
     ax.set_ylabel("Nov–Dec zonal-mean zonal wind,\n60°N 10 hPa, m/s", fontsize=9)
-    ax.set_title(f"At 50 hPa: r = {rg['r']:+.2f}", loc="left", fontsize=10.5, color=INK)
+    ax.set_title(f"QBO at 50 hPa: r = {rg['r']:+.2f}", loc="left", fontsize=10.5, color=INK)
     ax.legend(frameon=True, framealpha=1, edgecolor="#d8d4cc", fontsize=8.5, loc="best")  # (a key, not dots)
     style(ax)
     ax = fig.add_subplot(gs[2])
