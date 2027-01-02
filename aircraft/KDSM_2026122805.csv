@@ -1,0 +1,12 @@
+time,longitude,latitude,pressure_hPa,geopotential height_m,temperature_C,dew point temperature_C,ice point temperature_C,relative humidity_%,humidity wrt ice_%,mixing ratio_g/kg,wind direction_degree,wind speed_m/s
+2026-12-28 05:34:00,-93.7330,41.5650,976.4,286,7.7,nan,nan,nan,nan,nan,188,8.2
+2026-12-28 05:34:00,-93.7680,41.5850,952.5,489,7.1,nan,nan,nan,nan,nan,188,7.7
+2026-12-28 05:34:00,-93.7920,41.6220,934.5,646,5.7,nan,nan,nan,nan,nan,189,6.2
+2026-12-28 05:34:00,-93.8130,41.6620,923.0,747,5.1,nan,nan,nan,nan,nan,194,5.7
+2026-12-28 05:34:00,-93.7950,41.6950,907.8,882,3.7,nan,nan,nan,nan,nan,187,7.7
+2026-12-28 05:34:00,-93.6370,41.6150,823.4,1668,0.1,nan,nan,nan,nan,nan,206,7.2
+2026-12-28 05:34:00,-93.5800,41.4780,810.5,1794,-0.6,nan,nan,nan,nan,nan,197,7.2
+2026-12-28 05:34:00,-93.5500,41.4000,764.8,2256,-0.6,nan,nan,nan,nan,nan,190,7.2
+2026-12-28 05:34:00,-93.5100,41.3250,721.7,2717,-2.9,nan,nan,nan,nan,nan,190,7.2
+2026-12-28 05:34:00,-93.4650,41.2450,696.3,3000,-4.9,nan,nan,nan,nan,nan,204,7.7
+2026-12-28 05:34:00,-93.4120,41.1550,669.4,3307,-7.9,nan,nan,nan,nan,nan,199,6.2

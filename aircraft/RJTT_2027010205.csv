@@ -1,0 +1,11 @@
+time,longitude,latitude,pressure_hPa,geopotential height_m,temperature_C,dew point temperature_C,ice point temperature_C,relative humidity_%,humidity wrt ice_%,mixing ratio_g/kg,wind direction_degree,wind speed_m/s
+2027-01-02 05:31:00,139.8000,35.5933,968.1,383,6.0,nan,nan,nan,nan,nan,234,10.3
+2027-01-02 05:31:00,139.8317,35.6033,950.6,531,4.0,nan,nan,nan,nan,nan,244,11.8
+2027-01-02 05:31:00,139.8617,35.6033,933.3,680,3.0,nan,nan,nan,nan,nan,249,11.3
+2027-01-02 05:31:00,139.9250,35.6033,899.6,976,0.0,nan,nan,nan,nan,nan,249,11.3
+2027-01-02 05:31:00,140.0533,35.6050,835.0,1566,-5.0,nan,nan,nan,nan,nan,286,8.2
+2027-01-02 05:31:00,140.1317,34.9833,689.9,3047,-11.0,nan,nan,nan,nan,nan,277,30.3
+2027-01-02 05:31:00,139.5900,34.5750,595.3,4178,-12.0,nan,nan,nan,nan,nan,265,50.4
+2027-01-02 05:31:00,139.3350,34.3800,506.0,5400,-20.0,nan,nan,nan,nan,nan,265,58.6
+2027-01-02 05:31:00,139.1400,34.2900,449.4,6270,-25.0,nan,nan,nan,nan,nan,260,64.3
+2027-01-02 05:31:00,139.1250,34.2833,445.8,6329,-25.0,nan,nan,nan,nan,nan,259,63.8
