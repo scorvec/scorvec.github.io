@@ -16,13 +16,15 @@ pages draw on them:
   - a page's table of forecast-model colours agrees with the figures' (scripts/lib/palette.py MODEL);
   - every page carries the site header and the site footer (apply_chrome's stamps), restyles neither (no bare
     ``footer`` rule) and sets its title in the one weight (an h1 rule's font-weight is 600; the homepage's hero is
-    its own).
+    its own);
+  - no label or text calls the zonal-mean zonal wind just a wind (LOOSE_WIND): pages, their sources and figure scripts.
 
     python scripts/site/style_check.py            # exit 1 with one line per finding
 """
 
 from __future__ import annotations
 
+import ast
 import re
 import subprocess
 import sys
@@ -247,8 +249,48 @@ def map_findings() -> list[str]:
     return out
 
 
+# the vortex index by its name: a zonal mean of the zonal wind, never "the 10 hPa wind"
+LOOSE_WIND = re.compile(
+    r"zonal[- ]mean winds?\b(?! stress)"
+    r"|(?<!zonal )\bwinds? (?:at|around) 60\s?(?:°|&deg;)"
+    r"|\b10(?:&nbsp;|\s)hPa (?:vortex )?winds?\b",
+    re.IGNORECASE,
+)
+
+
+def shown(text: str) -> list[tuple[int, str]]:
+    """(line, string) of every string constant of a script but its docstrings."""
+    tree = ast.parse(text)
+    bodies = (n.body for n in ast.walk(tree) if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef)) and n.body)
+    docs = {id(b[0].value) for b in bodies if isinstance(b[0], ast.Expr)}
+    return [
+        (n.lineno, n.value)
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs
+    ]
+
+
+def wording_findings() -> list[str]:
+    """Labels and text that call the zonal-mean zonal wind just a wind: the pages, their sources and the figures."""
+    out = []
+    ours = subprocess.run(
+        ["git", "ls-files", "*.html", "scripts/*.py"], cwd=REPO, capture_output=True, text=True, check=True
+    )
+    for rel in ours.stdout.split():
+        p = REPO / rel
+        if rel == "scripts/site/style_check.py" or "/research/" in rel or not p.is_file():
+            continue
+        text = p.read_text()
+        if not LOOSE_WIND.search(text):
+            continue
+        for n, line in shown(text) if p.suffix == ".py" else enumerate(text.splitlines(), 1):
+            if (m := LOOSE_WIND.search(line)) and not line.lstrip().startswith("//"):
+                out.append(f"{rel}:{n}: '{m[0]}' is the zonal-mean zonal wind: say so")
+    return out
+
+
 def main() -> int:
-    findings = token_findings() + map_findings()
+    findings = token_findings() + map_findings() + wording_findings()
     for css in SHARED_CSS:
         findings += small_type(css, (REPO / css).read_text())
     for p in PAGES:

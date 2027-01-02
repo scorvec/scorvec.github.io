@@ -107,7 +107,7 @@ def main() -> int:
         fig,
         f"SUDDEN WARMING  ·  NEWEST RUNS TO {newest_run:%-d %b}".upper(),
         "Chance of a sudden warming, by date",
-        "Share of members whose 10 hPa wind at 60°N has turned easterly by each date. Raw counts, not calibrated.",
+        "Share of members whose zonal-mean zonal wind at 60°N, 10 hPa has turned easterly by each date. Raw counts, not calibrated.",
         MODEL["aifssubs"],
     )
     a.out.parent.mkdir(parents=True, exist_ok=True)

@@ -32,8 +32,8 @@ MODELS = ("aifs", "ifs", "hres", "gefs", "geps")
 BACK = (15, 12, 9, 6, 3)  # days before the newest run
 OUT = RR.FIGS / "verify_strat.webp"
 ROWS = (
-    ("vortex", "u10", "Wind at 60°N, 10 hPa", "m s⁻¹"),
-    ("heatflux", "tot", "100 hPa heat flux, 45–75°N", "K m s⁻¹"),
+    ("vortex", "u10", "Zonal-mean zonal wind\n60°N, 10 hPa", "m s⁻¹"),
+    ("heatflux", "tot", "100 hPa eddy heat flux\n45–75°N", "K m s⁻¹"),
     ("telecon", "ao", "Arctic Oscillation", "sd"),
 )
 

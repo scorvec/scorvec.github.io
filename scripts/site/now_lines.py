@@ -89,7 +89,7 @@ def ssw(root: Path, now: dt.datetime) -> str | None:
     )
     names = [doc["names"][m] for m in doc["ssw"]["models"]]
     line = (
-        f"As of {_day(init, True)}, {says} in the next 15 days: the wind at 60°N, 10&nbsp;hPa turns easterly in "
+        f"As of {_day(init, True)}, {says} in the next 15 days: the zonal-mean zonal wind at 60°N, 10&nbsp;hPa turns easterly in "
         f"{_pct(share)} of members on average ({', '.join(names)})."
     )
     return line + _subs_ssw(root, now)

@@ -202,7 +202,7 @@ def render(by_step: dict, nmem: int, lat: np.ndarray, base, repo, name: str = "G
         d = balanced(by_step[s], lat)
         fig = frame(
             d, north, f"{name}: the circulation the planetary waves drive, {valid:%a %-d %b %HZ} (day {s // 24})",
-            f"{ledger(d, north, change[n])} · black: zonal wind, m/s", f"Run {base:%-d %b %Y %HZ}, mean of {nmem} members' wave fluxes, waves 1–3 · NOAA GEFS (AWS Open Data)",
+            f"{ledger(d, north, change[n])} · black: zonal-mean zonal wind, m/s", f"Run {base:%-d %b %Y %HZ}, mean of {nmem} members' wave fluxes, waves 1–3 · NOAA GEFS (AWS Open Data)",
         )  # fmt: skip
         fig.savefig(out / f"F{n:02d}.webp", dpi=100, pil_kwargs={"quality": 86, "method": 6})
         plt.close(fig)

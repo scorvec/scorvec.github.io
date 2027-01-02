@@ -18,7 +18,7 @@ direction table.</p>
 lines can only rise: AIFS-SUBS to day 46, the extended GEFS and GEPS to day 35, IFS-ENS and AIFS-ENS to day 15. The dashed
 line is the share of MERRA-2 winters since 1980 in which a sudden warming had begun by that date, counted from the
 AIFS-SUBS start.</p>
-<p>The zonal-mean wind at 60&deg;N and 10&nbsp;hPa turning easterly on some day in days
+<p>The zonal-mean zonal wind at 60&deg;N and 10&nbsp;hPa turning easterly on some day in days
 1&ndash;15 (Charlton and Polvani 2007, who count November&ndash;March onsets only). The WMO column also asks, as
 the original definition does (McInturff 1978), for the 10&nbsp;hPa zonal-mean temperature to rise from 60&deg;N
 to the pole on the same day: the cos-weighted 85&ndash;90&deg;N mean above the value at 60&deg;N (&ndash; for a
@@ -33,7 +33,7 @@ final warming, not an SSW), against the share of MERRA-2 winters with an onset o
 It is a count, not calibrated. In the model&rsquo;s own hindcasts started 22 December to 5 January in 20 winters, 44&nbsp;% of
 members reversed within 46 days, and 42&nbsp;% of the same windows did in MERRA-2; from February starts the model reverses too
 often (68&nbsp;% against 45&nbsp;%), so its chance reads high then.</p>
-<p><b>Vortex strength.</b> Every member&rsquo;s mean wind at 60&deg;N, 10&nbsp;hPa over days 11&ndash;15 of the
+<p><b>Vortex strength.</b> Every member&rsquo;s zonal-mean zonal wind at 60&deg;N, 10&nbsp;hPa, averaged over days 11&ndash;15 of the
 same runs, against the mean of the same five calendar days in each MERRA-2 winter since 1980 that has all five
 (no trend removed: the wind&rsquo;s is under 0.3&nbsp;m/s a decade). The normal is their median. The share of
 members above it is tested with a two-sided sign test, and the card says stronger or weaker than normal when most
@@ -57,13 +57,13 @@ the 15 days.</li>
 <li><b>Tilting west with height.</b> The same wave&nbsp;1 at 100&nbsp;hPa: the difference in phase between the two
 levels is how many degrees of longitude the 100&nbsp;hPa ridge sits west of the 500&nbsp;hPa ridge. A wave carrying
 activity upward leans west with height. Averaged over the 15 days.</li>
-<li><b>Heat flux up into the vortex.</b> The 100&nbsp;hPa eddy heat flux, the zonal mean of v&prime;T&prime; averaged
+<li><b>Eddy heat flux up into the vortex.</b> The 100&nbsp;hPa eddy heat flux, the zonal mean of v&prime;T&prime; averaged
 over 45&ndash;75&deg;N with area weights, against its ERA5 normal for the date in standard deviations, averaged over
 the 15 days.</li>
-<li><b>Heat flux stays upward.</b> The lowest daily value of that heat flux in the 15 days, in K&nbsp;m/s. Above zero means no
+<li><b>Eddy heat flux stays upward.</b> The lowest daily value of that heat flux in the 15 days, in K&nbsp;m/s. Above zero means no
 day sent waves back down.</li>
 </ul>
-<p>The fall of the 10&nbsp;hPa wind is not a part: it is the warming itself, not something that comes before it.</p>
+<p>The fall of the 10&nbsp;hPa zonal-mean zonal wind is not a part: it is the warming itself, not something that comes before it.</p>
 <p><b>The index.</b> Each of the four values is put in standard deviations of the quiet windows of the same calendar
 month, so that zero is a typical quiet stretch for every part, and the index is their plain mean with equal weights.
 For a forecast, each part is the <b>median member&rsquo;s</b> value, because the record&rsquo;s levels come from
@@ -115,7 +115,7 @@ that level. It is shown from 10&nbsp;hPa, where a warming begins, through 100&nb
 500&nbsp;hPa and the share of members above normal, as raw counts. No drift is removed, so a model that leans one way as its
 forecast runs on carries that lean into the later weeks. A high after a warming in a forecast is not by itself the
 warming&rsquo;s doing.</p>
-<p><b>After past warmings.</b> The 42 major warmings of 1960&ndash;2026 whose 10&nbsp;hPa wind turned easterly in
+<p><b>After past warmings.</b> The 42 major warmings of 1960&ndash;2026 whose 10&nbsp;hPa zonal-mean zonal wind turned easterly in
 November&ndash;March, in ERA5: the mean by day from the onset as a centred 7-day mean, with the range that holds 95&nbsp;% of
 means when the warmings are resampled. Each day is tested by itself. Over days 15&ndash;28 the cap stood 141&nbsp;m
 (104 to 179) above normal at 100&nbsp;hPa, 12&nbsp;m (1 to 23) at 500&nbsp;hPa and 19&nbsp;m (10 to 28) at
@@ -130,7 +130,7 @@ Over days 15&ndash;28 after the same 42 warmings the stratosphere held 10.9&nbsp
 layer below 8.3&nbsp;hPa (5.8 to 10.8) less, which leaves the surface pressure 2.6&nbsp;hPa (1.3 to 3.9) high. Dividing at 350,
 410 or 440&nbsp;K gives the same picture. It shows where the air is, not what moved it: the outflow below is in part the
 troposphere&rsquo;s own adjustment to the inflow above.</p>
-<p>The dashed lines are the AIFS-SUBS members whose 10&nbsp;hPa wind turns easterly with at least 17 days left in the run, each
+<p>The dashed lines are the AIFS-SUBS members whose 10&nbsp;hPa zonal-mean zonal wind turns easterly with at least 17 days left in the run, each
 counted from its own warming and averaged, with GEOS FP analyses before the run begins. The extended runs carry no surface
 pressure or 380&nbsp;K surface, so both come from the heights: the first from 925 and 850&nbsp;hPa, the second from five levels
 between 300 and 50&nbsp;hPa (correlation with the exact values in ERA5: over 0.99). One run&rsquo;s members share a start, so
@@ -152,7 +152,7 @@ normal over days 15&ndash;44, with a 95&nbsp;% range from resampling the models 
 on winter dates without a warming near. The black diamonds are the 42 warmings observed since 1960, in thirds, with the
 1000&nbsp;hPa height in place of pressure. Fourteen warmings a point is too few to test the curve closely, but they
 follow it.</p>
-<p>The bars are the AIFS-SUBS members whose 10&nbsp;hPa wind turns easterly early enough to have two weeks left in the run. The
+<p>The bars are the AIFS-SUBS members whose 10&nbsp;hPa zonal-mean zonal wind turns easterly early enough to have two weeks left in the run. The
 number beside them is the average of their odds on the curve. It says what CMIP6 would expect of warmings this strong at
 100&nbsp;hPa. It is not AIFS-SUBS&rsquo;s own surface forecast, and it has not been verified as a forecast.</p>
 <p><b>Is it the stratosphere, or the troposphere showing at 100&nbsp;hPa?</b> Some of both. The dashed and dotted lines split the

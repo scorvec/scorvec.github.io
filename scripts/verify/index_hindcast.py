@@ -42,8 +42,8 @@ DAYS = (5, 10, 15, 20, 25, 30, 35)
 CLEAR = 0.5
 POOL = 15  # days: the other winters' starts this near make a start's normal
 NUMBERS = (  # (name in gefs_daily.SCALARS, label, ERA5 field, level)
-    ("u6010N", "Wind at 60°N, 10 hPa", "u", 10),
-    ("u60100N", "Wind at 60°N, 100 hPa", "u", 100),
+    ("u6010N", "Zonal-mean zonal wind at 60°N, 10 hPa", "u", 10),
+    ("u60100N", "Zonal-mean zonal wind at 60°N, 100 hPa", "u", 100),
     ("capZ100N", "Polar-cap height, 100 hPa", "z", 100),
     ("capT100N", "Polar-cap temperature, 100 hPa", "t", 100),
 )

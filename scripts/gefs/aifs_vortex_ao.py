@@ -32,7 +32,7 @@ PERMS, ALPHA = 10000, 0.05
 PAST = HERE.parent / "aifssubs" / "vortex_ao_hindcast.json"
 WARM, OTHER = "#b5552b", "#2b6ca3"
 PANELS = {  # measure: (title, axis, the axis runs backwards, so that a stronger warming is to the right in both)
-    "wind": ("By the wind at 10 hPa", "lowest weekly wind at 10 hPa, 60°N (m/s)", True),
+    "wind": ("By the wind at 10 hPa", "lowest weekly zonal-mean zonal wind,\n60°N 10 hPa (m/s)", True),
     "height": ("By how much of it reaches 100 hPa", "highest weekly polar-cap height at 100 hPa,\nagainst the members' mean (m)", False),
 }  # fmt: skip
 

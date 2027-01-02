@@ -12,7 +12,7 @@
       ["Every member", "members stamps postage 10 hpa height anomaly ensemble split displacement displaced shape", [
         ["hub","z10m","Maps"],["hub","vshape","Split or displaced"]]],
       ["What is driving it?", "vt eddy heat flux warning meter wave driving wave1 wave2 planetary waves ep flux eliassen palm waveguide", [
-        ["hub","heatflux","Heat flux, days 1–15"],["hub","heatflux35","Heat flux, extended range"],["hub","waves","Waves 1 and 2"],["hub","epflux","E–P flux"]]],
+        ["hub","heatflux","Eddy heat flux, days 1–15"],["hub","heatflux35","Eddy heat flux, extended range"],["hub","waves","Waves 1 and 2"],["hub","epflux","E–P flux"]]],
       ["Are waves being reflected?", "reflection index siberia canada alaska ridge hudson bay north america messori downward wave events surface pressure", [
         ["reflection","chance","Chance of an event"],["reflection","vortex","Each member's vortex"],["reflection","index","Every ensemble"],["reflection","members","What its members do next"],["reflection","after","After past events, observed"],["reflection","model","After past events, in the model"],["reflection","events","Past events"]]],
       ["Will it reach the surface?", "dripping paint descent downward coupling polar cap height ao nao arctic north atlantic oscillation sea level pressure arctic high blocking", [
@@ -27,7 +27,7 @@
       ["Zoomable model maps", "gfs gdps aifs geos potential vorticity pv level isentropic", "/strat-models.html"]]},
     {label: "Technical diagnostics", items: [
       ["Wave driving in detail", "percentile record compass wave phase torque momentum budget geos", [
-        ["hub","fluxrec","Heat flux against the record"],["hub","compass","Wave phase"],["hub","mbudget","Momentum budget"]]],
+        ["hub","fluxrec","Eddy heat flux against the record"],["hub","compass","Wave phase"],["hub","mbudget","Momentum budget"]]],
       ["Downward propagation in detail", "residual tem descent watch vertical motion", [
         ["hub","dwatch","Members reaching 500 hPa"],["hub","pdescent","Vertical motion over the cap"]]]]},
     {label: "QBO and history", items: [

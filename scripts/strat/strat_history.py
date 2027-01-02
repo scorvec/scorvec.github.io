@@ -155,7 +155,7 @@ def write_json(D, E, out: Path):
         clim["min"] = [round(float(v), 2) for v in np.nanmin(A, 0)]
         clim["max"] = [round(float(v), 2) for v in np.nanmax(A, 0)]
         out_vars[k] = {"clim": clim, "winters": rows}
-    out_vars["u10"].update(label="Zonal-mean wind at 60°N, 10 hPa", units="m/s", zero=True)
+    out_vars["u10"].update(label="Zonal-mean zonal wind at 60°N, 10 hPa", units="m/s", zero=True)
     out_vars["t10"].update(label="Polar-cap temperature at 10 hPa (65–90°N)", units="K", zero=False)
     out_vars["z100s"].update(label="Polar-cap height anomaly at 100 hPa (65–90°N)", units="σ", zero=True)
     j = {
@@ -592,7 +592,7 @@ def drip_u(R, src, s, out):
     below = fig_header(
         fig,
         title,
-        f"Zonal-mean wind at 60°N, standardised, sign flipped so a weaker vortex is red, as in the polar-cap height charts; "
+        f"Zonal-mean zonal wind at 60°N, standardised, sign flipped so a weaker vortex is red, as in the polar-cap height charts; "
         f"{who}; day 0 = {d0}. {test}; grey = not significant.",
     )
     ax = fig.add_axes([0.07, 0.36, 0.84, below - 0.365])
@@ -915,7 +915,7 @@ def ao_cmip6(F, out):
         fig,
         f"The annular mode after sudden warmings and strong-vortex events in {nm} CMIP6 models",
         f"There is no daily surface pressure in this sample, so the daily Arctic Oscillation is stood in for by the zonal-mean "
-        f"wind at 60°N, 700 hPa, standardised (weaker westerlies ≈ negative AO), 7-day running mean; {int(F.n.sel(set='ssw_all').sum()):,} "
+        f"zonal wind at 60°N, 700 hPa, standardised (weaker westerlies ≈ negative AO), 7-day running mean; {int(F.n.sel(set='ssw_all').sum()):,} "
         f"SSWs and {int(F.n.sel(set='sv').sum()):,} strong-vortex events, {yrs:,} model-years. Lines: mean of the models' "
         f"composites, solid where robust ("
         + F_TEST.format(what="the days")

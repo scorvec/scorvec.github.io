@@ -113,7 +113,7 @@
       "@type": "WebPage",
       "name": "Stratosphere and the polar vortex: sudden stratospheric warming forecast, E-P flux, eddy heat flux and every warming since 1980",
       "url": "https://scorvec.com/stratosphere.html",
-      "description": "Every stratosphere product on the site, from analyses to the season: daily AIFS-ENS, IFS-ENS and GEFS forecasts of the stratospheric polar vortex (zonal-mean wind at 60N 10 and 100 hPa, polar-cap height), GEFS E-P flux and wave driving to 1 hPa, stationary wave-1 and the 100 hPa eddy heat flux, with a MERRA-2 catalogue of every major sudden stratospheric warming since 1980, dripping-paint composites and their surface impacts.",
+      "description": "Every stratosphere product on the site, from analyses to the season: daily AIFS-ENS, IFS-ENS and GEFS forecasts of the stratospheric polar vortex (zonal-mean zonal wind at 60N 10 and 100 hPa, polar-cap height), GEFS E-P flux and wave driving to 1 hPa, stationary wave-1 and the 100 hPa eddy heat flux, with a MERRA-2 catalogue of every major sudden stratospheric warming since 1980, dripping-paint composites and their surface impacts.",
       "isPartOf": {"@type": "WebSite", "name": "Shawn Corvec", "url": "https://scorvec.com/"},
       "author": {"@id": "https://scorvec.com/#person"},
       "about": [
@@ -282,14 +282,14 @@ window.STAGE = {
           bust: "hourly", about: "about-fdrip", fit: false,
           cap: function (a, b) { if (b === "change") return "Newest run minus the run a day earlier; red, the cap now higher."; if (b === "runs") return "The last runs."; return {aifs: "AIFS-ENS ensemble mean", aifsc: "AIFS-ENS control", aifs1: "AIFS single", ifs: "IFS-ENS ensemble mean", hres: "IFS control", gefs: "GEFS ensemble mean", geps: "GEPS ensemble mean"}[a] + " after 60 days of GEOS FP."; }},
   // split by range (as the drips): heatflux = days 1-15 (AIFS-ENS, IFS-ENS, GEFS, GEPS), heatflux35 = GEPS/GEFS to day 35
-  fluxrec: {label: "Heat flux against the record", a: {label: "Hemisphere", items: [["nh","Northern"],["sh","Southern"]]},
+  fluxrec: {label: "Eddy heat flux against the record", a: {label: "Hemisphere", items: [["nh","Northern"],["sh","Southern"]]},
           b: {label: "Measure", items: [["tot","All waves"],["k1","Wave 1"],["k2","Wave 2"],["ten","10-day mean"]]},
           dom: function () { return "dom-fluxrec"; }, about: "about-fluxrec",
           cap: function () { return ""; }},
-  compass: {label: "Wave phase and heat flux", a: {label: "Wave", items: [["1","Wave-1"],["2","Wave-2"]]},
+  compass: {label: "Wave phase and eddy heat flux", a: {label: "Wave", items: [["1","Wave-1"],["2","Wave-2"]]},
           b: {label: "Model", items: [["aifs","AIFS-ENS"],["ifs","IFS-ENS"],["gefs","GEFS"],["geps","GEPS"]]},
           dom: function () { return "dom-compass"; }, about: "about-compass",
-          cap: function (a, b) { return {aifs: "AIFS-ENS", ifs: "IFS-ENS", gefs: "GEFS", geps: "GEPS"}[b || "aifs"] + ": the 500 hPa wave against its normal, and the 100 hPa heat flux ERA5 links to it."; }},
+          cap: function (a, b) { return {aifs: "AIFS-ENS", ifs: "IFS-ENS", gefs: "GEFS", geps: "GEPS"}[b || "aifs"] + ": the 500 hPa wave against its normal, and the 100 hPa eddy heat flux ERA5 links to it."; }},
   heatflux: {label: "100 hPa eddy heat flux, days 1–15", a: {label: "Hemisphere", items: [["nh","Northern"],["sh","Southern"]]},
           b: {label: "Model", items: [["aifs","AIFS-ENS"],["ifs","IFS-ENS"],["gefs","GEFS"],["geps","GEPS"]]},
           c: {label: "View", items: [["now","This run"],["map","Maps every 12 h (north)"],["runs","Run to run (north)"]]},
@@ -345,7 +345,7 @@ window.STAGE = {
         if (phone) out += '<text x="12" y="' + (y - 44) + '"><tspan class="fr-name">' + r.name + "</tspan> " + r.run + '</text><text x="12" y="' + (y - 25) + '">' + (over || t99 ? words[1] : words[0]) + "</text>";
         else out += '<text x="0" y="' + (y - 3) + '" class="fr-name">' + r.name + '</text><text x="0" y="' + (y + 16) + '">' + r.run + ", " + n + '</text><text x="' + (W - R + 14) + '" y="' + (y - 3) + '">' + words[0].replace("middle member beats", "middle beats") + '</text><text x="' + (W - R + 14) + '" y="' + (y + 16) + '">' + words[1].replace(" of members", "") + "</text>";
       });
-      $("frChart").innerHTML = rows.length ? '<svg width="' + W + '" height="' + (end + 46) + '" role="img" aria-label="Each ensemble\'s members\' highest heat flux in days 1 to 15 against the ERA5 record">' + out + '<text x="' + ((L + W - R) / 2) + '" y="' + (end + 41) + '" text-anchor="middle">poleward heat flux at 100 hPa, K m/s</text></svg>' : "";
+      $("frChart").innerHTML = rows.length ? '<svg width="' + W + '" height="' + (end + 46) + '" role="img" aria-label="Each ensemble\'s members\' highest eddy heat flux in days 1 to 15 against the ERA5 record">' + out + '<text x="' + ((L + W - R) / 2) + '" y="' + (end + 41) + '" text-anchor="middle">poleward heat flux at 100 hPa, K m/s</text></svg>' : "";
     };
     if (!drawFluxRec.bound) { drawFluxRec.bound = true; addEventListener("resize", function () { if (frData && drawFluxRec.go && !$("dom-fluxrec").hidden) drawFluxRec.go(); }); }
     drawFluxRec.go = go;

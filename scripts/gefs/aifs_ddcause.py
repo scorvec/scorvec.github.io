@@ -46,7 +46,7 @@ PLACES = (  # name, the words of a colder member's higher and lower value, south
     ("Greenland height", "higher heights over Greenland", "lower heights over Greenland", 60, 80, 280, 340),
     ("Polar cap height", "higher heights over the pole", "lower heights over the pole", 65, 90, 0, 360),
 )
-WIND = ("Polar vortex wind, 10 hPa", "a stronger polar vortex", "a weaker polar vortex")
+WIND = ("Zonal-mean zonal wind, 60°N 10 hPa", "a stronger polar vortex", "a weaker polar vortex")
 
 
 def heights(work: Path, date: str) -> np.ndarray:

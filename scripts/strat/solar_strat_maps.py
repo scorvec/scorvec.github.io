@@ -488,7 +488,7 @@ def draw_sections(res: dict, d: Path, site: Path) -> dict:
     out["vortex"] = blocks(
         site / "section_vortex.webp",
         "Solar cycle, by month and level",
-        f"wind at 60°N {per} of solar flux",
+        f"zonal-mean zonal wind at 60°N {per} of solar flux",
         np.arange(len(g["months"])),
         g["level"],
         nan(g["beta"]),

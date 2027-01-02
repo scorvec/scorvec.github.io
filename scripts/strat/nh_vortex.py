@@ -960,7 +960,7 @@ def draw_members(m: str, fc: dict, clim: dict, obs: dict, out: Path) -> bool:
     ]
     axes[0].legend(handles=handles, loc="upper left", fontsize=7.6, ncol=3, framealpha=0.9)
     axes[0].set_xlim(t0, t1)
-    fig.suptitle(f"{lab} {init:%Y-%m-%d %HZ}: every member's polar-vortex wind (zonal mean at 60°N)", fontsize=14,
+    fig.suptitle(f"{lab} {init:%Y-%m-%d %HZ}: every member's zonal-mean zonal wind at 60°N", fontsize=14,
                  fontweight="bold", y=0.995)  # fmt: skip
     fig.text(0.5, 0.004, "Vertical line = the start; to its left the GEOS FP analyses (daily mean of 00/06/12/18Z). "
              "Raw model output.", ha="center", va="bottom", fontsize=8, color="#6f6b64")  # fmt: skip

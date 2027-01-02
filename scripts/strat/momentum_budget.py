@@ -915,7 +915,7 @@ def fig_vortex(days, Z, lat, fc, R, h, L, mode, cl, path):
     ax.set_ylabel("m s⁻¹", fontsize=11.5, color=INK)
     _dates(ax, t0, t1)
     ax.legend(fontsize=11, frameon=False, ncol=3, loc="lower right", bbox_to_anchor=(1.0, 1.0), borderaxespad=0.2)
-    ax.set_title(f"Vortex wind, {blab} at {L} hPa", loc="left", fontsize=13, fontweight="bold", color=INK)
+    ax.set_title(f"Zonal-mean zonal wind, {blab} at {L} hPa", loc="left", fontsize=13, fontweight="bold", color=INK)
     # the budget
     ax = fig.add_axes(POS[1])
     _style(ax)

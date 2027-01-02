@@ -122,8 +122,8 @@ def render(out: Path, daily: bool = False) -> None:
         ax.text(x0, RI.THRESHOLD, " event level, if held for ten days", color="#b3122b", fontsize=10, va="bottom")  # fmt: skip
     ax.set_title("Reflection index: Siberia minus Canada", loc="left", fontsize=12, fontweight="bold")
     ax.set_ylabel("sd")
-    for a, k, title in ((axs[0], "z_sib", "Siberia: above zero, more heat flux up than the winter mean"),
-                        (axs[1], "z_can", "Canada: below zero, more heat flux down than the winter mean")):  # fmt: skip
+    for a, k, title in ((axs[0], "z_sib", "Siberia: above zero, more eddy heat flux up than the winter mean"),
+                        (axs[1], "z_can", "Canada: below zero, more eddy heat flux down than the winter mean")):  # fmt: skip
         a.plot(o.index, o[k], color=INK, lw=2.2)
         for m, v in ms.items():
             a.plot(v["valid"], v[k], color=STYLE[m], lw=2.2)

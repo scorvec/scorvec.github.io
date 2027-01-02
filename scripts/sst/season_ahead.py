@@ -458,7 +458,7 @@ def daily(a: dict) -> str:
         q.axhline(0, color=house.ROLE["zero"], lw=1.2, zorder=2)
         q.grid(axis="y", color=house.GRID, lw=0.7)
         month_axis(q, s.index[0] if len(s) else a["start"], d[-1])
-    ax.set_ylabel("wind at 60°N, 10 hPa (m/s)")
+    ax.set_ylabel("zonal-mean zonal wind at 60°N, 10 hPa (m/s)")
     bx.set_ylabel("against own normal (m/s)")
     ax.legend(ncol=3, loc="upper right")
     titled(
@@ -514,7 +514,7 @@ def panels(a: dict) -> str:
         frameon=False,
     )
     h = fig.get_figheight()
-    titled(fig, "Each centre's members: the wind at 60°N, 10 hPa", words(a)[1].split(" · ")[0])
+    titled(fig, "Each centre's members: zonal-mean zonal wind at 60°N, 10 hPa", words(a)[1].split(" · ")[0])
     fig.subplots_adjust(left=0.07, right=0.985, top=1 - 1.05 / h, bottom=0.8 / h, wspace=0.05, hspace=0.32)
     return save(fig, "season_centres.webp")
 

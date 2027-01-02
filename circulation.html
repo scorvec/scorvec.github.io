@@ -521,7 +521,7 @@ window.STAGE = {
   waf: {label: "Wave pattern and El Niño", a: {label: "View", items: [["share","El Niño's share"],["next","Where the waves are heading"],["swi","Stationary wave"],/* season:wheat */["heat","What the tropics drive"],/* /season:wheat */["regions","Region by region"]]},
           img: function (a) { return "assets/sst/wave_" + (a || "share") + ".webp"; }, bust: "hourly", fit: false, about: "about-waf",
           cap: function (a) { return {swi: "Hatched where members disagree on the departure from normal; not yet verified.", next: "Arrows: wave activity flux; hatched where members disagree.", heat: "Left: the waves. Right: what tropical heating like this has brought.", regions: "Past 5-day means and every AIFS-ENS member to day 13."}[a] || "Hatched where El Niño's signal is not significant."; }},
-  dt: {label: "Dynamic tropopause", a: {label: "Field", items: [["dt","θ on 2 PVU"],["dt_pv330","PV on 330 K"],["dt_pv350","PV on 350 K"],["cap","Polar-cap height"]]},
+  dt: {label: "Dynamic tropopause", a: {label: "Field", items: [["dt","θ on 2 PVU"],["dt_pv330","PV on 330 K"],["dt_pv350","PV on 350 K"],["cap","Polar-cap tropopause height"]]},
           b: function (a) { return a === "cap" ? null : {label: "Region", items: [["nh","Northern Hemisphere"],["npac","North Pacific"],["na","North America"],["atl","North Atlantic & Europe"],["asia","East Asia"],["sam","South America"],["tatl","Tropical Atlantic"]]}; },
           frame: function (a, b) { return a === "cap" ? null : (function (r) { return "sst_anim.html?embed=1&manifest=dt_manifest.json&region=" + r + "&regions=" + r; })(a + (b && b !== "nh" ? "_" + b : "")); },
           img: function () { return "assets/sst/dt_cap.webp?v=86bf1cf69909"; }, fit: false, about: "about-dt",

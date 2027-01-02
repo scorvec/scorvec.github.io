@@ -286,7 +286,11 @@ def render_ts(M, tail, clim, hemi, path):
             if var == "u60":
                 ax.axhline(0, color=INK, lw=0.8)
             date_axis(ax, x0, x1)
-            what = f"wind at 60°{ns(hemi)}, m/s" if var == "u60" else f"polar-cap temperature, 60–90°{ns(hemi)}, K"
+            what = (
+                f"zonal-mean zonal wind at 60°{ns(hemi)}, m/s"
+                if var == "u60"
+                else f"polar-cap temperature, 60–90°{ns(hemi)}, K"
+            )
             ax.set_title(f"{L:g} hPa {what}", loc="left", fontsize=11.5, fontweight="bold", color=INK)
             low, high = min(np.nanmin(x) for x in shown), max(np.nanmax(x) for x in shown)
             pad = 0.05 * (high - low)
@@ -386,7 +390,7 @@ def render_sec(M, tail, clim, m, hemi, path):
     cu, ct = section_panel(au, at, M, m, tail, clim, hemi, cm_u, cm_t)
     many = ", ensemble mean" if m in ENSEMBLES else ""
     for ax, text in (
-        (au, f"Zonal-mean wind at 60°{ns(hemi)}{many} (black contour: u = 0)"),
+        (au, f"Zonal-mean zonal wind at 60°{ns(hemi)}{many} (black contour: u = 0)"),
         (at, f"Polar-cap temperature 60–90°{ns(hemi)}, anomaly from MERRA-2 {period(clim, hemi)}, and isentropes (K)"),
     ):
         ax.set_title(text, loc="left", fontsize=11.5, fontweight="bold", color=INK)

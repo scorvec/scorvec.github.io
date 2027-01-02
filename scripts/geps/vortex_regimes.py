@@ -133,7 +133,9 @@ def figure(
     fig.subplots_adjust(left=0.07, right=0.76, top=0.79, bottom=0.12)
     if min(n_turn, n_rest) < MIN_GROUP:
         ax.axis("off")
-        few = f"{n_turn} of the {turned.size} members turn the 10 hPa wind at 60°N easterly in this run"
+        few = (
+            f"{n_turn} of the {turned.size} members turn the zonal-mean zonal wind at 60°N, 10 hPa easterly in this run"
+        )
         ax.text(
             0.5,
             0.5,
@@ -210,7 +212,7 @@ def figure(
         0.928,
         "\n".join(
             textwrap.wrap(
-                f"Left bars: the {n_turn} members whose 10 hPa wind at 60°N turns easterly in the run{when}. Right "
+                f"Left bars: the {n_turn} members whose zonal-mean zonal wind at 60°N, 10 hPa turns easterly in the run{when}. Right "
                 f"bars: the {n_rest} that keep westerlies. {found}",
                 150,
             )
@@ -229,7 +231,7 @@ def main() -> int:
     ap.add_argument("--cycle", required=True)
     ap.add_argument("--model", default="geps", choices=tuple(NAME))
     ap.add_argument("--members", help="another model's member regimes (regime_core.members_record)")
-    ap.add_argument("--vortex", help="another model's members' 10 hPa wind at 60N, day 1 first")
+    ap.add_argument("--vortex", help="another model's members' zonal-mean zonal wind at 60N, 10 hPa, day 1 first")
     ap.add_argument("--out", help="another model's figure directory")
     a = ap.parse_args()
     own = a.model == "geps"

@@ -174,7 +174,7 @@ def fig_qbo(R, out):
     ax.invert_yaxis()
     ax.set_xlim(-0.5, 0.78)
     ax.axvline(0, color="#9aa3ad", lw=0.8)
-    ax.set_xlabel("correlation, Oct–Nov QBO wind\nand the vortex wind", fontsize=9)
+    ax.set_xlabel("correlation, Oct–Nov QBO wind\nand the zonal-mean zonal wind, 60°N 10 hPa", fontsize=9)
     ax.set_title(f"Observed, {len(Q['winters'])} winters", loc="left", fontsize=10.5, color=INK)
     ax.legend(
         handles=[
@@ -201,7 +201,7 @@ def fig_qbo(R, out):
     ax.plot(xx, rg["a"] + rg["b"] * xx, color=INK, lw=1.6)
     ax.axvline(0, color="#9aa3ad", lw=0.8)
     ax.set_xlabel("Oct–Nov wind at 50 hPa, m/s\n← easterly   westerly →", fontsize=9)
-    ax.set_ylabel("Nov–Dec vortex wind, m/s", fontsize=9)
+    ax.set_ylabel("Nov–Dec zonal-mean zonal wind,\n60°N 10 hPa, m/s", fontsize=9)
     ax.set_title(f"At 50 hPa: r = {rg['r']:+.2f}", loc="left", fontsize=10.5, color=INK)
     ax.legend(frameon=True, framealpha=1, edgecolor="#d8d4cc", fontsize=8.5, loc="best")  # (a key, not dots)
     style(ax)
@@ -458,7 +458,9 @@ def card(R, out, out_json, repo):
     ax.set_yticks([0, 1], labs)
     ax.set_ylim(1.6, -0.7)
     ax.set_xlim(0, 60)
-    ax.set_xlabel("vortex wind from the QBO alone, m/s\nbar: 90 % range · tick: normal", fontsize=9)
+    ax.set_xlabel(
+        "zonal-mean zonal wind, 60°N 10 hPa, from the QBO alone, m/s\nbar: 90 % range · tick: normal", fontsize=9
+    )
     ax.set_title("Observed QBO → vortex", loc="left", fontsize=10.5, color=INK)
     style(ax)
     save(fig, out)
@@ -534,7 +536,7 @@ def fig_mbudget(M, L, st, out):
     ax.axhline(0, color="#9aa3ad", lw=0.8)
     ax.axvline(0, color="#9aa3ad", lw=0.9, ls=":")
     ax.set_ylabel("m/s", fontsize=9)
-    ax.set_title("Zonal-mean wind", loc="left", fontsize=10.5, color=INK)
+    ax.set_title("Zonal-mean zonal wind", loc="left", fontsize=10.5, color=INK)
     ax.legend(
         handles=[
             Line2D([], [], color=C["u"], lw=2.4, label="the warmings"),

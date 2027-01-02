@@ -544,8 +544,8 @@ def render_long(model: str, out: Path | None = None) -> Path | None:
                 ax.plot(y.index, y, color=house.INK, alpha=0.2 + 0.4 * k / len(rs), lw=1.6, label=f"{day(r)} run")
 
     for ax, key, title, unit in (
-        (axes[0], "u10", "Wind at 60°N, 10 hPa", "m/s"),
-        (axes[2], "u100", "Wind at 60°N, 100 hPa", "m/s"),
+        (axes[0], "u10", "Zonal-mean zonal wind at 60°N, 10 hPa", "m/s"),
+        (axes[2], "u100", "Zonal-mean zonal wind at 60°N, 100 hPa", "m/s"),
     ):
         ax.fill_between(
             series(new, key).index, series(new, key, "p10"), series(new, key, "p90"), color=col, alpha=0.16, lw=0

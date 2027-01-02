@@ -611,10 +611,10 @@
           <span class="en-stats two" id="ss-stats" aria-live="polite">
             <span><b id="ss-p">–</b><small id="ss-pl">chance in the next 15 days</small><em id="ss-pd"></em></span>
             <span><b id="ss-kind">–</b><small id="ss-kl">wave driving</small><em id="ss-kd"></em></span>
-            <span id="ss-sfcw" hidden><b id="ss-sfc">–</b><small id="ss-sl">Arctic height at 500 hPa, days 15–28</small><em id="ss-sd"></em></span>
+            <span id="ss-sfcw" hidden><b id="ss-sfc">–</b><small id="ss-sl">500 hPa height over the Arctic against normal, days 15–28</small><em id="ss-sd"></em></span>
           </span>
           <span class="ss-pre" id="ss-pre" hidden></span>
-          <span class="s" id="ss-sub">The 10&nbsp;hPa wind at 60°N turning easterly in each ensemble's members, and how strong the vortex is.</span>
+          <span class="s" id="ss-sub">The zonal-mean zonal wind at 60°N, 10&nbsp;hPa turning easterly in each ensemble's members, and how strong the vortex is.</span>
         </span>
         <span class="ss-chart" id="ss-chart" hidden>
           <svg class="spark" id="ss-spark" role="img" aria-label="Each ensemble's chance of a sudden warming, run by run"></svg>
@@ -898,7 +898,7 @@
       document.getElementById('ss-sfcw').hidden = false;
       document.getElementById('ss-stats').classList.remove('two');
       $set('ss-sfc', `${c.mean > 0 ? '+' : c.mean < 0 ? '−' : ''}${Math.abs(c.mean)} m`);
-      $set('ss-sl', `Arctic height at 500 hPa, ${days(late.dates[0], late.dates[1])}`);
+      $set('ss-sl', `500 hPa height over the Arctic against normal, ${days(late.dates[0], late.dates[1])}`);
       $set('ss-sd', `above normal in ${pct(c.above)} of AIFS-SUBS members`);
     }
     // the vortex over days 11-15 of the newest runs against the same days in past winters (the outlook's vortex card)
@@ -907,14 +907,14 @@
       const r = Math.round(V.anom_mean), sig = VM.filter(v => v.p < 0.05 && (v.anom > 0) === (V.verdict !== 'weaker')).length;
       $set('ss-kind', `${r > 0 ? '+' : r < 0 ? '−' : ''}${Math.abs(r)} m/s`);
       $set('ss-kl', `vortex ${V.verdict === 'normal' ? 'near' : V.verdict + ' than'} normal, ${days(v0.days[0], v0.days[1])}`);
-      $set('ss-kd', `10 hPa wind at 60°N against ${v0.winters} past winters` + (V.verdict === 'normal' ? '' : `; ${sig} of ${VM.length} ensembles`));
+      $set('ss-kd', `zonal-mean zonal wind at 60°N, 10 hPa against ${v0.winters} past winters` + (V.verdict === 'normal' ? '' : `; ${sig} of ${VM.length} ensembles`));
     };
     if (E) {
       const on = Date.parse(E.onset), ms = v => v.toFixed(1).replace('-', '−');
       pill.closest('.nc').classList.add('ev');
       $set('ss-p', `Day ${Math.max(0, Math.floor((Date.now() - on) / 864e5))}`);
       $set('ss-pl', `since the reversal, ${day(E.onset)}`);
-      $set('ss-pd', `10 hPa wind ${ms(E.wind)} m/s` + (E.lowest < E.wind ? `, lowest ${ms(E.lowest)}` : '') +
+      $set('ss-pd', `10 hPa zonal-mean zonal wind ${ms(E.wind)} m/s` + (E.lowest < E.wind ? `, lowest ${ms(E.lowest)}` : '') +
         (E.westerly_from == null ? ' · easterly through the forecasts'
           : E.westerly_from > E.analysed_to ? ` · forecast westerly ${day(E.westerly_from)}` : ` · westerly since ${day(E.westerly_from)}`));
       const over = v0 && D && D.now === false;   // the weakening no longer at 100 hPa in the forecasts
@@ -944,10 +944,10 @@
       });
       const all = lines.flatMap(l => l.p.map(q => q[1])), lo = Math.min(0, ...all), hi = Math.max(...all);
       const st = [5, 10, 20, 50].find(s => Math.ceil(hi / s) - Math.floor(lo / s) <= 5) || 50, y0 = st * Math.floor(lo / st), y1 = st * Math.ceil(hi / st);
-      C = { title: '10 hPa wind at 60°N, m/s; dashed: forecast mean', x0, x1: Math.max(...lines.map(l => l.p.at(-1)[0])), y0, y1,
+      C = { title: 'Zonal-mean zonal wind at 60°N, 10 hPa, m/s', dash: 'forecast mean', x0, x1: Math.max(...lines.map(l => l.p.at(-1)[0])), y0, y1,
             ticks: Array.from({ length: (y1 - y0) / st + 1 }, (_, i) => y0 + i * st), fmt: v => String(v).replace('-', '−'), zero: '#8f8a80', lines,
             mark: [on, `reversed ${day(E.onset)}`],
-            label: 'Each ensemble\'s 10 hPa wind at 60°N, analysed and then its newest run\'s mean; newest analysis: ' + lines.map(l => `${N[l.m]} ${l.now}`).join(', ') };
+            label: 'Each ensemble\'s zonal-mean zonal wind at 60°N, 10 hPa, analysed and then its newest run\'s mean; newest analysis: ' + lines.map(l => `${N[l.m]} ${l.now}`).join(', ') };
     } else {
       const share = S.share_mean;
       if (share != null) {
@@ -975,7 +975,7 @@
         box.className = 'ss-pre' + (lv.level >= 2 ? ' l4' : lv.level >= 1.5 ? ' l3' : lv.level >= 1 ? ' l2' : '');
         box.hidden = false;
       }
-      $set('ss-sub', `The 10 hPa wind at 60°N turning easterly in each ensemble's members; n${run}`);
+      $set('ss-sub', `The zonal-mean zonal wind at 60°N, 10 hPa turning easterly in each ensemble's members; n${run}`);
       const t = s => Date.parse(s + ':00:00Z');
       const x1 = Math.max(...ENS.map(m => S.models[m] && S.models[m].runs ? t(S.models[m].runs.at(-1)[0]) : 0)), x0 = x1 - 21 * 864e5;
       const lines = ENS.map(m => ({ m, p: ((S.models[m] || {}).runs || []).filter(r => r[1] != null && t(r[0]) >= x0).map(r => [t(r[0]), r[1]]) }))
@@ -985,7 +985,7 @@
       C = { title: 'each run\'s chance in its next 15 days', x0, x1, y0: 0, y1: 1, ticks: [0, 0.5, 1], fmt: v => 100 * v + '%', zero: '#bdb8ad', lines,
             note: none ? ['No member of any ensemble', `turns easterly in runs since ${day(new Date(x0).toISOString())}`] : null,
             label: 'Each ensemble\'s chance of a sudden warming, run by run; newest: ' + lines.map(l => `${N[l.m]} ${pct(l.p.at(-1)[1])}`).join(', ') };
-      if (none) $set('ss-sub', `The medium-range ensembles turn no member's 10 hPa wind easterly by ${day(j.window[1])}; n${run}`);
+      if (none) $set('ss-sub', `The medium-range ensembles turn no member's 10 hPa zonal-mean zonal wind easterly by ${day(j.window[1])}; n${run}`);
       // the medium-range ensembles join the extended one's chart, all of them, while a member of any of them reverses
       const show = S.extended && ENS.some(m => S.models[m] && S.models[m].share > 0) ? ENS.filter(m => S.models[m]) : [];
       const record = m => getJSON(`/assets/sst/data/runs/vortex_${m}.json`).catch(() => null);
@@ -1001,13 +1001,13 @@
         const y0 = Math.min(0, 10 * Math.floor(Math.min(...r.u10.p10, ...tops) / 10)), y1 = 10 * Math.ceil(Math.max(...r.u10.p90, ...tops) / 10), t0 = 20 * Math.ceil(y0 / 20);
         const low = Math.min(...r.u10.mean), when = mean.find(e => e[1] === low)[0], ms = v => v.toFixed(0).replace('-', '−').replace(/^−0$/, '0');
         const key = (i, t) => `<span>${i}${t}</span>`;
-        C = { title: (also.length ? '' : 'AIFS-SUBS mean ') + '10 hPa wind at 60°N, m/s', x0, x1, y0, y1, ticks: Array.from({ length: Math.floor((y1 - t0) / 20) + 1 }, (_, i) => t0 + 20 * i),
+        C = { title: 'Zonal-mean zonal wind at 60°N, 10 hPa, m/s', x0, x1, y0, y1, ticks: Array.from({ length: Math.floor((y1 - t0) / 20) + 1 }, (_, i) => t0 + 20 * i),
               fmt: v => String(v).replace('-', '−'), zero: '#6f6b64', lines: [{ m: 'aifssubs', p: mean, n: mean.length }], thin: also, bare: true,
               band: at(r, r.u10.p90).concat(at(r, r.u10.p10).reverse()), prev: q ? at(q, q.u10.mean).filter(e => e[0] >= x0) : null,
-              key: key(`<i style="background:${SUBS}"></i>`, also.length ? 'AIFS-SUBS mean' : 'mean') + key(`<i class="band" style="background:${SUBS}38"></i>`, '80 % of members') +
+              key: key(`<i style="background:${SUBS}"></i>`, 'AIFS-SUBS mean') + key(`<i class="band" style="background:${SUBS}38"></i>`, '80 % of members') +
                 (q ? key(`<i style="background:repeating-linear-gradient(90deg,${SUBS} 0 4px,transparent 4px 7px)"></i>`, 'previous run') : '') +
                 also.map(l => key(`<i style="background:${COL[l.m]}"></i>`, `${N[l.m]} members; ${pct(S.models[l.m].share)} reverse by ${day(j.window[1])}`)).join(''),
-              label: `AIFS-SUBS ensemble mean 10 hPa wind at 60°N with the range of the middle 80 % of its members, ${day(r.valid[0])} to ${day(r.valid.at(-1))}; the mean is lowest on ${day(new Date(when).toISOString())}, ${ms(low)} m/s` +
+              label: `AIFS-SUBS ensemble mean of the zonal-mean zonal wind at 60°N, 10 hPa with the range of the middle 80 % of its members, ${day(r.valid[0])} to ${day(r.valid.at(-1))}; the mean is lowest on ${day(new Date(when).toISOString())}, ${ms(low)} m/s` +
                 also.map(l => `; each ${N[l.m]} member to ${day(l.to)}, ${pct(S.models[l.m].share)} of them reverse`).join('') };
       }, () => {});
     }
@@ -1016,7 +1016,7 @@
     COL.aifssubs = SUBS;
     const svg = document.getElementById('ss-spark');
     svg.setAttribute('aria-label', C.label);
-    document.getElementById('ss-key').innerHTML = C.key || C.lines.map(l => `<span><i style="background:${COL[l.m]}"></i>${N[l.m]} ${l.now}</span>`).join('');
+    document.getElementById('ss-key').innerHTML = C.key || C.lines.map(l => `<span><i style="background:${COL[l.m]}"></i>${N[l.m]} ${l.now}</span>`).join('') + (C.dash ? `<span>dashed: ${C.dash}</span>` : '');
     document.getElementById('ss-chart').classList.toggle('own', !!C.key);
     document.getElementById('ss-chart').hidden = false;
     const draw = () => {

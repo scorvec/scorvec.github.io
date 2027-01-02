@@ -267,7 +267,7 @@ def render(out_dir=REPO / "assets" / "sst", data_dir=None, tail_dir=None, days_b
         )
         fig.text(0.045, 1 - 0.25 / H, title, ha="left", va="top", fontsize=15, fontweight="bold", color=INK)
         sub = (
-            "Zonal-mean wind [u] by latitude and day, westerly red, easterly blue; black = [u] = 0. The thick black line is "
+            "Zonal-mean zonal wind [u] by latitude and day, westerly red, easterly blue; black = [u] = 0. The thick black line is "
             "the zero-line index: where planetary waves coming equatorward from the northern westerlies first meet "
             "easterlies at least 1 m/s deep. Grey dashed = its MERRA-2 1980–2025 median for the date, band 10–90 %."
         )

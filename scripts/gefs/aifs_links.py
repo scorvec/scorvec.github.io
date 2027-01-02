@@ -36,7 +36,7 @@ PANELS = (  # (sorted by, followed, question, groups, axis, what the followed se
         "vortex",
         "Members with more Greenland blocking: what does their polar vortex do?",
         ("most blocking", "least blocking"),
-        "10 hPa wind at 60°N (m/s)",
+        "zonal-mean zonal wind,\n60°N 10 hPa (m/s)",
         ("weaker", "stronger"),
         "m/s",
     ),

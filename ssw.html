@@ -333,11 +333,11 @@
     <div class="chips">
       <div class="chip" id="c_ext" hidden><div class="l" data-k="c_ext_l">SSW, days 1&ndash;46</div><div class="v" data-k="c_ext">&ndash;</div><div class="s" data-k="c_ext_s">of AIFS-SUBS members</div></div>
       <div class="chip"><div class="l">SSW, days 1&ndash;15</div><div class="v" data-k="c_ssw">&ndash;</div><div class="s" data-k="c_ssw_s">of members</div></div>
-      <div class="chip" id="c_vx" hidden><div class="l" data-k="c_vx_l">vortex, days 11&ndash;15</div><div class="v" data-k="c_vx">&ndash;</div><div class="s" data-k="c_vx_s">wind at 60&deg;N, 10&nbsp;hPa</div></div>
+      <div class="chip" id="c_vx" hidden><div class="l" data-k="c_vx_l">vortex, days 11&ndash;15</div><div class="v" data-k="c_vx">&ndash;</div><div class="s" data-k="c_vx_s">zonal-mean zonal wind at 60&deg;N, 10&nbsp;hPa</div></div>
 
-      <div class="chip"><div class="l">wave driving</div><div class="v" data-k="c_wave">&ndash;</div><div class="s" data-k="c_wave_s">100&nbsp;hPa heat flux</div></div>
+      <div class="chip"><div class="l">wave driving</div><div class="v" data-k="c_wave">&ndash;</div><div class="s" data-k="c_wave_s">100&nbsp;hPa eddy heat flux</div></div>
       <div class="chip"><div class="l">direction</div><div class="v" data-k="c_dir">&ndash;</div><div class="s" data-k="c_dir_s">polar-cap height</div></div>
-      <div class="chip" id="c_sfcw" hidden><div class="l" data-k="c_sfc_l">Arctic height, days 15&ndash;28</div><div class="v" data-k="c_sfc">&ndash;</div><div class="s" data-k="c_sfc_s">500&nbsp;hPa against normal</div></div>
+      <div class="chip" id="c_sfcw" hidden><div class="l" data-k="c_sfc_l">Arctic height, days 15&ndash;28</div><div class="v" data-k="c_sfc">&ndash;</div><div class="s" data-k="c_sfc_s">500&nbsp;hPa, 65&ndash;90&deg;N, against normal</div></div>
     </div>
   </div>
 
@@ -495,8 +495,8 @@
       var PART = {
         source: ["Waves pumped up from below", "wave 1 at 500 hPa, 55–65°N"],
         tilt: ["Tilting west with height", "the wave-1 ridge at 100 hPa west of the one at 500 hPa"],
-        flux: ["Heat flux up into the vortex", "100 hPa, 45–75°N"],
-        upward: ["Heat flux stays upward", "the lowest daily 100 hPa heat flux"]
+        flux: ["Eddy heat flux up into the vortex", "100 hPa, 45–75°N"],
+        upward: ["Eddy heat flux stays upward", "the lowest daily 100 hPa eddy heat flux"]
       };
       // a value in sd on the page's red scale, a step deeper at each level the index's test keeps (none below the first)
       var LV = KI.levels.map(function (l) { return l.level; }), SHADE = [0.2, 0.35, 0.6, 0.9];
@@ -522,7 +522,7 @@
     // what kind
     var w2 = W.wave2_share_mean, kind = W.kind, dk = D.kind;
     set("c_wave", kind === "wave-2" ? "Wave-2" : kind === "wave-1" ? "Wave-1" : kind === "mixed" ? "Mixed" : "–");
-    set("c_wave_s", w2 == null ? "100\u00A0hPa heat flux" : pct(w2) + " wave-2 of waves 1–2");
+    set("c_wave_s", w2 == null ? "100\u00A0hPa eddy heat flux" : pct(w2) + " wave-2 of waves 1–2");
     var cross = ens.map(function (m) { return D.models[m] && D.models[m].cross100; }).filter(Boolean).sort();
     var dates = cross.length ? md(cross[0]) + (cross.length > 1 && cross[cross.length - 1] !== cross[0] ? "–" + md(cross[cross.length - 1]) : "") : null;
     var dnow = dk !== "none" && D.now !== false;   // a crossing before the forecast is the last weakening, not this one
@@ -624,7 +624,7 @@
     ["column", "Descent over the cap", ["ifs", "gefs"], "img", function (m) { return "/assets/sst/descent_" + m + ".webp"; }, function (m) { return "pdescent/column/" + m; }]]);
 })();
 </script>
-<script src="/assets/strat_nav.js?v=aa02eb88ae"></script>
+<script src="/assets/strat_nav.js?v=2d5dd83722"></script>
 <script>
 // the views of the stage (assets/stage.js): the stratosphere pages' one list (assets/strat_nav.js), each of this
 // page's entries mounting the card card-<id>

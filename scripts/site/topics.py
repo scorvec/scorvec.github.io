@@ -178,7 +178,7 @@ Niño-4 box near the Date Line.</p>
 <p>About every second winter. This site's catalogue, built from NASA's MERRA-2 reanalysis, has a major warming in
 <b>24 of the 46 winters</b> from 1980/81 to 2025/26, and two in four of them. Of all 29 events since 1980, 4 began in December, 10 in
 January, 10 in February and 5 in March, so a winter without one by New Year is still an ordinary winter. A major warming
-here means that the zonal-mean wind at 60°N and 10 hPa turns easterly between November and March (Charlton and Polvani, 2007);
+here means that the zonal-mean zonal wind at 60°N and 10 hPa turns easterly between November and March (Charlton and Polvani, 2007);
 the <a href="/topics/sudden-stratospheric-warming.html">SSW explainer</a> has the full definition.</p>
 
 <h2>What shifts the odds</h2>
@@ -204,7 +204,7 @@ AIFS-SUBS is about half.</p>
 
 <h2>What to watch</h2>
 <ul>
-<li><b>The wind at 60°N, 10 hPa</b> in each ensemble: the share of members that fall below zero is the forecast chance.</li>
+<li><b>The zonal-mean zonal wind at 60°N, 10 hPa</b> in each ensemble: the share of members that fall below zero is the forecast chance.</li>
 <li><b>The <a href="/topics/eddy-heat-flux.html">eddy heat flux at 100 hPa</a></b>: the planetary waves that break the vortex come up
 from the troposphere, and a warming needs a strong and lasting burst of them.</li>
 <li><b>Whether it reaches the lower stratosphere.</b> Of the past events only those with a strong anomaly at 100–150 hPa were
@@ -215,8 +215,8 @@ eastern United States. A warming aloft is not by itself a forecast of cold.</li>
         figures=[
             img(
                 "/assets/sst/nh_vortex.webp",
-                "Polar vortex forecast to day 15: zonal-mean wind at 60°N at 10 and 100 hPa from AIFS-ENS, IFS-ENS, GEFS and GEPS against MERRA-2",
-                "The live forecast to day 15. A warming is a fall of the 10 hPa wind below zero.",
+                "Polar vortex forecast to day 15: zonal-mean zonal wind at 60°N at 10 and 100 hPa from AIFS-ENS, IFS-ENS, GEFS and GEPS against MERRA-2",
+                "The live forecast to day 15. A warming is a fall of the 10 hPa zonal-mean zonal wind below zero.",
             ),
             img(
                 "/assets/aifssubs/aifssubs_strat_nh_series.webp",
@@ -904,7 +904,7 @@ days 1–30, and 0.67 below over days 31–60. Both differences are significant 
 After the 14 shallow events there was no significant change.</p>
 
 <h2>The live forecast</h2>
-<p>The vortex chart tracks the zonal-mean wind at 60°N at 10 and 100 hPa and the polar-cap height at 100 hPa against
+<p>The vortex chart tracks the zonal-mean zonal wind at 60°N at 10 and 100 hPa and the polar-cap height at 100 hPa against
 the MERRA-2 percentile bands in three ensembles, ECMWF's AIFS-ENS and IFS-ENS and ECCC's GEPS (each as its members'
 10–90 % range and mean), with the deterministic GDPS and NASA GEOS FP runs dashed. The fraction of members reversing
 the wind (a forecast major warming) is called out. A second chart follows the 10 hPa temperature: the 60–90°N
@@ -914,7 +914,7 @@ WMO definition (McInturff, 1978); the fraction of members meeting both is called
         figures=[
             img(
                 "/assets/sst/nh_vortex.webp",
-                "Northern polar vortex forecast: zonal-mean wind at 60°N at 10 and 100 hPa and 100 hPa polar-cap height, AIFS-ENS, IFS-ENS and GEPS ranges against MERRA-2 percentiles",
+                "Northern polar vortex forecast: zonal-mean zonal wind at 60°N at 10 and 100 hPa and 100 hPa polar-cap height, AIFS-ENS, IFS-ENS and GEPS ranges against MERRA-2 percentiles",
                 "The live vortex forecast: three ensembles and two deterministic runs against the MERRA-2 1980–2026 range.",
             ),
             img(

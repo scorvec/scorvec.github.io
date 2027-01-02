@@ -617,7 +617,7 @@ def timeline(years: list, wind: list, flux: list, used: set, active: float, labe
     top = (
         "Vortex wind, December–February (m/s)"
         if narrow
-        else "Polar vortex: December–February wind at 60°N, 10 hPa (m/s)"
+        else "Polar vortex: December–February zonal-mean zonal wind at 60°N, 10 hPa (m/s)"
     )
     b.append(text(x0, 22, top, 18, "start", INK, 600))
     b.append(text(x0, 304, "Solar cycle: 10.7 cm flux, the same winters", 18, "start", INK, 600))

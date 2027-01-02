@@ -797,13 +797,13 @@ def main() -> int:
             ),
             shot(
                 SEC["vortex"],
-                "The response of the wind at 60°N to the solar cycle at nine levels from 100 to 1 hPa, month by month "
+                "The response of the zonal-mean zonal wind at 60°N to the solar cycle at nine levels from 100 to 1 hPa, month by month "
                 "from November to March.",
             ),
         ],
         f"Left: what one standard deviation of each driver does to the December&ndash;February vortex wind, with 95% intervals "
         f"(one standard deviation is {sd_f:.0f} flux units or {sd_a:.0f} Ap units; the wind varies by {sd_djf:.0f}&nbsp;m/s from winter to "
-        "winter). Right: the solar cycle&rsquo;s effect on the wind at 60&deg;N at every level and month from November to March, "
+        "winter). Right: the solar cycle&rsquo;s effect on the zonal-mean zonal wind at 60&deg;N at every level and month from November to March, "
         f"1979/80 on, also per standard deviation (dots: cells that pass the false-discovery test{'' if g_dots else '; none does'}).",
     )
     V = MAPS["vortex"]
@@ -972,7 +972,7 @@ def main() -> int:
   <p><b>The claim.</b> A sudden warming is the vortex breaking down in midwinter. The QBO claim began with them: with
   the QBO westerly, major warmings were reported only near solar maximum ({cite("labitzke87")}).</p>
   <p><b>The test.</b> The number of major warmings in each of {Rw["n"]} winters from 1980/81 ({Rw["warmings"]} warmings, dated in
-  MERRA-2 by the reversal of the wind at 60&deg;N and 10&nbsp;hPa; {ssw_ref}), against the same drivers as the vortex
+  MERRA-2 by the reversal of the zonal-mean zonal wind at 60&deg;N and 10&nbsp;hPa; {ssw_ref}), against the same drivers as the vortex
   wind. Added after the review, so exploratory.</p>
   {fig_w}
   <div class="result"><p><b>The result.</b> {"At least one term passes the correction." if w_any else f"No term is significant (smallest p {min(Rw['p_sur']):.2f} before correction)."}
@@ -1154,7 +1154,7 @@ def main() -> int:
                     [50, 100, 150, 200, 250],
                     [0, 20, 40, 60, 80],
                     "solar flux, June&ndash;August",
-                    f"wind at 60&deg;S, 10 hPa, {names[-1]} (m/s)",
+                    f"zonal-mean zonal wind at 60&deg;S, 10 hPa, {names[-1]} (m/s)",
                     "The late-winter southern vortex wind against solar flux, one dot a year.",
                     "Against the solar cycle",
                     note=f"r = {num(float(np.corrcoef(Rs['table']['f107'], Rs['table'][late])[0, 1]), 2)}",
@@ -1182,7 +1182,7 @@ def main() -> int:
         )
         more.append(f"""
   <h3 id="south">The southern vortex</h3>
-  <p><b>The test.</b> The same question in the other hemisphere: ERA5&rsquo;s wind at 60&deg;S and 10&nbsp;hPa in
+  <p><b>The test.</b> The same question in the other hemisphere: ERA5&rsquo;s zonal-mean zonal wind at 60&deg;S and 10&nbsp;hPa in
   {" and ".join(names)}, in {Rs["n"]} years from 1979, against the QBO, El&nbsp;Ni&ntilde;o, the solar flux and the geomagnetic activity
   of the southern winter. Added after the review, so exploratory.</p>
   {fig_s}
@@ -1580,7 +1580,7 @@ def main() -> int:
   {cite("gray10")}), with a quiet Sun often blamed for a weak vortex and cold winters; that energetic particles strengthen
   it ({cite("seppala13")}); and that the solar cycle shows in the vortex only once the winters are sorted by the QBO
   ({cite("labitzke88")}).</p>
-  <p><b>The test.</b> The westerly wind at 60&deg;N and 10&nbsp;hPa in December, January, February and the three together,
+  <p><b>The test.</b> The zonal-mean zonal wind at 60&deg;N and 10&nbsp;hPa in December, January, February and the three together,
   in {P["n"]} winters between {P["winters"][0]} and {P["winters"][-1]}. The QBO and El&nbsp;Ni&ntilde;o are accounted for first, then the
   solar cycle, geomagnetic activity and the solar cycle&rsquo;s interaction with the QBO.</p>
   {fig_timeline}
@@ -1675,7 +1675,7 @@ def main() -> int:
    <li><b>The sunlit south.</b> With less ozone to absorb sunlight, the air at 1&nbsp;hPa lost up to half its solar heating and
    was 13&nbsp;K colder by the ninth day.</li>
    <li><b>The dark north.</b> The same ozone loss changed the solar heating by nothing, because there was none. From
-   10&nbsp;hPa down the wind at 60&deg;N stayed within 0.4&nbsp;m/s of the undisturbed run.</li>
+   10&nbsp;hPa down the zonal-mean zonal wind at 60&deg;N stayed within 0.4&nbsp;m/s of the undisturbed run.</li>
   </ul>
   <h3>The winter after September 1859</h3>
   <p>It was ordinary. The North Atlantic Oscillation of December&ndash;February 1859/60 ranks 67th from the bottom of 177 winters
@@ -1726,7 +1726,7 @@ def main() -> int:
   <a href="https://github.com/scorvec/scorvec.github.io/blob/main/scripts/strat/solar_strat.py">solar_strat.py</a>; the maps are drawn by
   <a href="https://github.com/scorvec/scorvec.github.io/blob/main/scripts/strat/solar_strat_maps.py">solar_strat_maps.py</a>.</p>
   <p><b>What this leaves open.</b> Sixty winters hold about six solar cycles, and twenty hold two, so the tests can find
-  only large effects. We followed one index of the vortex, the wind at 60&deg;N and 10&nbsp;hPa, in the same winter.
+  only large effects. We followed one index of the vortex, the zonal-mean zonal wind at 60&deg;N and 10&nbsp;hPa, in the same winter.
   Not tested: {"; ".join(u for u in untested if u)}; March and the waves that drive the vortex; the nitrogen oxides themselves, which satellites
   measure; a particle effect that depends on the QBO or the solar cycle; a response that reaches the weather
   below without passing through the vortex ({cite("simpson09")}) or through the tropical ocean ({cite("meehl09")}); and

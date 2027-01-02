@@ -369,7 +369,7 @@ def odds(ref: dict, run: dict | None, height: np.ndarray, out: Path, plt, house)
         ax.annotate(f"{k['high']} of {k['of']}", (k["height"], 100 * k["high"] / k["of"]), xytext=(0, 13),
                     textcoords="offset points", ha="center", fontsize=10.5, color=ROLE["observed"], zorder=7)  # fmt: skip
     ax.set_ylim(20, 100)
-    ax.set_ylabel("chance of above-normal Arctic pressure (%)")
+    ax.set_ylabel("chance of above-normal Arctic sea-level pressure (%)")
     ax.legend(loc="upper left", bbox_to_anchor=(1.015, 1.02), frameon=False, fontsize=10.5, labelspacing=0.9)
     ax.grid(axis="y")
     ax.tick_params(length=0, labelsize=10.5)
@@ -391,7 +391,7 @@ def odds(ref: dict, run: dict | None, height: np.ndarray, out: Path, plt, house)
         fig,
         f"CMIP6, {c['runs']} RUNS OF {c['models']} CLIMATE MODELS  ·  ERA5, {past['years'][0]}–{past['years'][1]}",
         "The stronger a warming at 100 hPa, the likelier a high over the Arctic",
-        "How often mean surface pressure over the Arctic was above normal on days {}–{} after a sudden warming.".format(
+        "How often mean sea-level pressure over the Arctic was above normal on days {}–{} after a sudden warming.".format(
             *ref["then"]
         ),
     )
