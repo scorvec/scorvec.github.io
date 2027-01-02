@@ -89,12 +89,6 @@
 
   function wheel(size, lim) {
     var fs = Math.min(1.2, Math.max(0.85, size / 640)), band = Math.round(27 * fs), R = size / 2 - band, c = size / 2, k = R / lim;
-    REGION.forEach(function (r) {   // the frame: a side per region, cut on the diagonals
-      x.save(); x.translate(c, c); x.rotate(-r[2]);
-      x.fillStyle = r[1]; path([[R, -R], [c, -c], [c, c], [R, R]]); x.fill();
-      x.translate(R + band / 2, 0); x.rotate(r[2] < 0 ? -Math.PI / 2 : Math.PI / 2);   // read upright along the foot
-      font(600, Math.round(15 * fs)); text(r[0], 0, 1, "center", "middle", "#fff"); x.restore();
-    });
     x.save(); x.beginPath(); x.rect(band, band, 2 * R, 2 * R); x.clip();
     var p, a, far = 2 * R;
     for (p = 1; p <= 8; p++) {
@@ -119,6 +113,12 @@
     text(AXES[S.ix][0], c + R - 5, c + 4, "right", "top", MUTED);
     x.save(); x.translate(c - 4, band + 5); x.rotate(-Math.PI / 2); text(AXES[S.ix][1], 0, 0, "right", "bottom", MUTED); x.restore();
     x.restore();
+    REGION.forEach(function (r) {   // the frame, last: Safari strokes the outer rings past the clip; a side per region, cut on the diagonals
+      x.save(); x.translate(c, c); x.rotate(-r[2]);
+      x.fillStyle = r[1]; path([[R, -R], [c, -c], [c, c], [R, R]]); x.fill();
+      x.translate(R + band / 2, 0); x.rotate(r[2] < 0 ? -Math.PI / 2 : Math.PI / 2);   // read upright along the foot
+      font(600, Math.round(15 * fs)); text(r[0], 0, 1, "center", "middle", "#fff"); x.restore();
+    });
     return { X: function (v) { return c + v * k; }, Y: function (v) { return c - v * k; }, k: k, band: band, R: R };
   }
 
