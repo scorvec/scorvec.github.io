@@ -77,14 +77,14 @@ jobs:
       - run: pip install --quiet numpy scipy eccodes netCDF4 pyproj
       - run: python scripts/turbulence/test_fast_wave.py
       - run: python scripts/turbulence/test_slices.py
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: cases-*
           path: cases
           run-id: ${{ inputs.cases }}
           github-token: ${{ github.token }}
       - if: ${{ inputs.sondes }}
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: sondes
           path: sondes

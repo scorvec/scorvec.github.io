@@ -72,19 +72,19 @@ jobs:
       - run: python scripts/turbulence/test_hrrr_cases.py
       - run: python scripts/turbulence/test_rrfs_cases.py
       - run: python scripts/turbulence/test_filaments.py
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: severe
           path: severe
           run-id: ${{ inputs.severe }}
           github-token: ${{ github.token }}
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: edr-events
           path: edr
           run-id: ${{ inputs.edr }}
           github-token: ${{ github.token }}
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         if: ${{ inputs.low != '' }}
         with:
           name: edr-events

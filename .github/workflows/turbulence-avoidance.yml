@@ -50,13 +50,13 @@ jobs:
           python-version: '3.12'
       - run: pip install --quiet numpy scipy eccodes netCDF4 pyproj
       - run: python scripts/turbulence/test_avoidance.py
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: severe
           path: severe
           run-id: ${{ inputs.severe }}
           github-token: ${{ github.token }}
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: edr-events
           path: edr

@@ -117,7 +117,7 @@ jobs:
           python-version: '3.12'
       - name: Dependencies
         run: pip install --quiet numpy pandas scipy xarray "zarr>=3" gcsfs netCDF4 "quantmet-tools @ git+https://github.com/scorvec/quantmet-tools@v0.4.6"
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: drag-parts-*
           path: /tmp/parts
