@@ -963,7 +963,7 @@
       if (v0) vortex();
       else if (W && W.kind) {
         $set('ss-kind', { 'wave-1': 'Wave-1', 'wave-2': 'Wave-2', mixed: 'Mixed' }[W.kind] || '–');
-        $set('ss-kd', `${pct(W.wave2_share_mean)} wave-2` + (D && D.kind && D.kind !== 'none' ? ` · ${D.kind}` : ''));
+        $set('ss-kd', `${pct(W.wave2_share_mean)} wave-2` + (D && D.now && D.kind !== 'none' ? ` · ${D.kind === 'top-down' ? 'from above' : 'from below'}` : ''));
       }
       // the precursor index (the outlook page's): the highest tested level at least half of the ensembles reach
       const KI = ((j.checklist || {}).reference || {}).index, ix = ENS.map(m => ((j.checklist || {}).models || {})[m]).filter(v => v && v.index != null).map(v => v.index);

@@ -26,9 +26,9 @@ checklist and the warming under way:
   DESCENT  the CMIP6 coupling test's rule (cmip6_coupling.py wk100_td / wk100_bu) on the polar-cap height of the
            dripping paint (forecast_drip.py, ensemble mean, sd of the day-of-year normal): the first day the 100 hPa
            cap reaches +1 sd, in the analysis tail or the forecast, is top-down when 10 hPa was at +1 sd 3-20 days
-           before, bottom-up when not. The headline is the kind most ensembles show; a tie goes to no weakening,
-           then to bottom-up. The weakening is under way (now) while most ensembles' forecast cap is still at +1 sd
-           at 100 hPa on some day 1-15; a crossing before that is the last weakening, not this one.
+           before, bottom-up when not. The weakening is under way (now) while most ensembles' forecast cap is at +1 sd
+           at 100 hPa on some day 1-15. The headline is the kind most ensembles show, one whose forecast cap stays
+           below that counting as none (its last crossing is a past event); a tie goes to none, then to bottom-up.
   REFLECT  a reflecting configuration is u(60N) weaker at 1 hPa than at 10 hPa (Perlwitz and Harnik 2003; GEFS, the
            one ensemble here with winds to 1 hPa, refractive_gefs.json) with waves coming back down: the zonal-mean
            100 hPa flux below zero, or the Canadian box of the regional reflection index (Messori et al. 2022) below
@@ -605,7 +605,7 @@ def main() -> int:
     shares = [v["share"] for v in ssw.values() if v["share"] is not None]
     w2 = [w["wave2_share"] for w in waves.values() if w["wave2_share"] is not None]
     w2m = float(np.mean(w2)) if w2 else None
-    kinds = [v["kind"] for m, v in descent.items() if m in ENSEMBLES]
+    kinds = [v["kind"] if v["now"] else "none" for m, v in descent.items() if m in ENSEMBLES]
     now = [v["now"] for m, v in descent.items() if m in ENSEMBLES]
     doc = {
         "built": pd.Timestamp.now("UTC").strftime("%Y-%m-%d %H:%MZ"),

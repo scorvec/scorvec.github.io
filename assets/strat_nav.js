@@ -5,7 +5,7 @@
   var PAGE = {outlook: "/ssw.html", hub: "/stratosphere.html", record: "/strat-record.html", reflection: "/reflection.html"};
   var LIST = [
     {label: "Forecasts", items: [
-      ["Is a sudden warming coming?", "ssw sudden stratospheric warming odds chance probability summary precursors ingredients checklist index kind wave-1 wave-2 bottom-up top-down direction", [
+      ["Is a sudden warming coming?", "ssw sudden stratospheric warming odds chance probability summary precursors ingredients checklist index kind wave-1 wave-2 bottom-up top-down direction from above from below 100 hpa", [
         ["outlook","ssw","Chance, every ensemble"],["outlook","checklist","Precursor index"],["outlook","kind","Event type"]]],
       ["How strong is the vortex?", "polar vortex wind height temperature u60 zonal wind weeks 3-5 strength verification skill error run to run", [
         ["hub","vortex","Days 1–15"],["hub","vortex35","Extended range"],["hub","verify","How recent runs did"]]],
