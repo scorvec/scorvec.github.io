@@ -1,5 +1,5 @@
 {
- "built": "2027-01-02 05:23Z",
+ "built": "2027-01-02 06:43Z",
  "newest_init": "2027-01-02 00Z",
  "window": [
   "2027-01-03",
@@ -2078,14 +2078,14 @@
     "kind": "top-down"
    },
    "aifs1": {
-    "init": "2027-01-01 18Z",
+    "init": "2027-01-02 00Z",
     "members": 1,
     "now": false,
-    "cap100_day15": 0.5,
-    "cap10_day15": 1.4,
+    "cap100_day15": 0.9,
+    "cap10_day15": 1.7,
     "frac100_day15": null,
     "cross100": "2026-11-19",
-    "cross10": "2027-01-14",
+    "cross10": "2027-01-15",
     "kind": "top-down"
    },
    "ifs": {
