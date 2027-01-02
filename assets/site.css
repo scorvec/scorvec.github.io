@@ -465,6 +465,12 @@ html .leaflet-container canvas { height: initial; }
   html h1 { line-height: 1.2; overflow-wrap: anywhere; }
 }
 html .img-wrap, html .table-wrap { max-width: 100%; overflow-x: auto; }
+/* a displayed equation wider than a phone breaks at its relations, sums and gaps instead of running off the side */
+@media (max-width: 640px) {
+  html .katex-display { font-size: 0.86em; }   /* KaTeX draws at 1.21em: still a little larger than the text */
+  html .katex-display > .katex { white-space: normal; }
+  html .katex-display > .katex > .katex-html > .base { margin: 0.3em 0; }
+}
 /* a file name or an expression in running text breaks rather than pushing a phone page sideways */
 html :is(p, li, dd, figcaption) code { overflow-wrap: anywhere; }
 

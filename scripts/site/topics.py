@@ -421,21 +421,27 @@ exact, but lengths grow with height, so compare them along a level. It is recomp
         "and the atmosphere, how to read torque maps, and live IFS-ENS forecasts by range.",
         body=r"""
 <p>The atmosphere's angular momentum about the Earth's axis changes only through <b>torques</b> exerted at the
-surface. Three act: <b>friction torque</b>, the turbulent drag of the surface on the wind, which in most models' output includes the drag of
-hills under about 5 km across; <b>mountain torque</b>, the pressure
+surface. Three act: <b>friction torque</b>, the turbulent drag of the surface on the wind, which in the IFS and ERA5
+includes turbulent orographic form drag; <b>mountain torque</b>, the pressure
 difference across mountain ranges pushing on the topography; and, in a model, the <b>parameterized drag</b> of gravity
 waves and blocked air over terrain too small for its grid. That is not all of the gravity-wave drag: waves from the
 mountains a grid does resolve are part of the mountain torque. Whatever angular momentum the atmosphere gains, the solid Earth loses, which is why
 atmospheric angular momentum tracks the measured length of day.</p>
 
 <h2>The equations</h2>
-<p>$$\frac{dM}{dt} = T_F + T_M + T_{\text{param}}$$</p>
-<p>$$T_M = -a^2\!\iint p_s\,\frac{\partial h}{\partial\lambda}\,\cos\phi\;d\lambda\,d\phi
-= a^2\!\iint h\,\frac{\partial p_s}{\partial\lambda}\,\cos\phi\;d\lambda\,d\phi$$</p>
+<p>$$\frac{dM}{dt} = T_F + \underbrace{T_{\text{large}} + T_{\text{res}}}_{\textstyle T_M} + T_{\text{param}}$$</p>
+<p>$$\begin{aligned} T_M &= -a^2\!\iint p_s\,\frac{\partial h}{\partial\lambda}\,\cos\phi\;d\lambda\,d\phi \\
+&= a^2\!\iint h\,\frac{\partial p_s}{\partial\lambda}\,\cos\phi\;d\lambda\,d\phi \end{aligned}$$</p>
 <p>$$T_F = a^3\!\iint \tau_\lambda\cos^2\!\phi\;d\lambda\,d\phi$$</p>
 <p>Here $M$ is the atmosphere's angular momentum, $p_s$ the surface pressure, $h$ the surface height, $a$ the Earth's
 radius and $\tau_\lambda$ the eastward surface stress acting on the atmosphere. The two forms of $T_M$ are equal by
-integration by parts around each latitude circle. Torques are quoted in Hadleys: 1 Hadley = 10<sup>18</sup> N m.
+integration by parts around each latitude circle.</p>
+<p>The mountain torque has two parts. $T_{\text{large}}$ comes from highs and lows passing a range, and can push either way.
+$T_{\text{res}}$ is the <b>resolved orographic drag</b>: the gravity waves and blocked air of the mountains the grid sees, which
+mostly slow the wind. Both act on the ground as pressure, so the integral of $p_s$ holds them together; telling them apart takes
+a choice of scale, and $T_{\text{res}}$ must not be added to $T_M$ again. On a finer grid $T_{\text{res}}$ grows and
+$T_{\text{param}}$ should shrink to match.</p>
+<p>Torques are quoted in Hadleys: 1 Hadley = 10<sup>18</sup> N m.
 Step by step, with a worked example: <a href="/topics/mountain-torque-calculation.html">how mountain torque is calculated</a>.</p>
 
 <h2>How to read it</h2>

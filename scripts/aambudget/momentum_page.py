@@ -365,7 +365,7 @@ BODY = r"""
   Hadley cell only pass momentum around, so the total answers to the ground alone:</p>
   $$\frac{dM}{dt}=T_{\text{friction}}+\underbrace{T_{\text{mountain}}+T_{\text{parameterized}}}_{\text{pressure on terrain}}$$
   <p>Nature has two torques, friction and pressure. A model has three, because its grid cuts the second in two: the mountains it sees, whose
-  torque it works out from its own pressure, and the smaller hills, whose drag a scheme has to estimate.</p>
+  torque, the drag of their gravity waves and blocked air included, it works out from its own pressure, and the smaller hills, whose drag a scheme has to estimate.</p>
   <p>Torques are counted here in Hadley (1 Hadley = 10<sup>18</sup> N m), positive when they speed the air up toward the east.
   What the air gains the solid Earth loses: one Hadley held for a day lengthens the day by 1.4 millionths of a second.</p>
   <figure id="cartoon-torques">@cartoon@
